@@ -28,4 +28,12 @@ describe('waiting for the picture to change', () => {
     expect(await stopped).toBe(false)
     expect(await changes.until(() => false, 5, new AbortController().signal)).toBe(false)
   })
+
+  it('answers false once stopped, even when the check already holds', async () => {
+    const stop = new AbortController()
+
+    stop.abort()
+
+    expect(await makeChanges().until(() => true, undefined, stop.signal)).toBe(false)
+  })
 })
