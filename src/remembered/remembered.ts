@@ -4,6 +4,7 @@ import { operationObjects, readRigEntry } from '../../state/entries.ts'
 import type { Entry } from '../../state/entry.ts'
 import { angularDistance } from '../../state/angles.ts'
 import { type EquatorialPosition } from '../sky/coordinates.ts'
+import type { Site } from '../pointing/target.ts'
 
 export interface LastLight {
   readonly exposureSeconds: number
@@ -58,9 +59,10 @@ export interface Remembered {
   readonly lightRun: LightRun | undefined
   readonly lightTargets: ReadonlyArray<LightTarget>
   readonly shortlist: ReadonlyArray<string> | undefined
+  readonly site: Site | undefined
 }
 
-export const nothingRemembered: Remembered = { lastLight: undefined, cameraAngle: undefined, centres: [], camera: undefined, targetCoolers: [], lastCooler: undefined, lightRun: undefined, lightTargets: [], shortlist: undefined }
+export const nothingRemembered: Remembered = { lastLight: undefined, cameraAngle: undefined, centres: [], camera: undefined, targetCoolers: [], lastCooler: undefined, lightRun: undefined, lightTargets: [], shortlist: undefined, site: undefined }
 
 const SolvedPass = Schema.Struct({
   run: Schema.String,
@@ -185,6 +187,11 @@ export function recentLightTargets(state: Remembered, count: number, listable: (
 }
 
 export const shortlistOf = (state: Remembered, count: number, listable: (id: string) => boolean): ReadonlyArray<string> => state.shortlist ?? recentLightTargets(state, count, listable)
+
+const sameSite = (known: Site | undefined, seen: Site) =>
+  known !== undefined && known.latitudeDegrees === seen.latitudeDegrees && known.longitudeDegrees === seen.longitudeDegrees && known.elevationMeters === seen.elevationMeters
+
+export const withSite = (state: Remembered, seen: Site | undefined): Remembered => (seen === undefined || sameSite(state.site, seen) ? state : { ...state, site: seen })
 
 export function remember(state: Remembered, entry: Entry): Remembered {
   if (entry.kind === 'vela.centre.pass') return passed(state, entry)

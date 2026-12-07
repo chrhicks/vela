@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { entry } from '../../state/testing.ts'
-import { coolerFor, lastCentreNear, nothingRemembered, recentLightTargets, remember, shortlistOf } from './remembered.ts'
+import { coolerFor, lastCentreNear, nothingRemembered, recentLightTargets, remember, shortlistOf, withSite } from './remembered.ts'
 
 const fold = (entries: ReadonlyArray<ReturnType<typeof entry>>) => entries.reduce(remember, nothingRemembered)
 
@@ -212,6 +212,25 @@ describe('what Vela remembers from the stream', () => {
       const state = fold([edit(100, 'orion', 'add', []), edit(200, 'soul', 'add', ['pinwheel'])])
 
       expect(state.shortlist).toEqual(['orion', 'soul'])
+    })
+  })
+
+  describe('the site', () => {
+    const phoenix = { latitudeDegrees: 33.45, longitudeDegrees: -112.07, elevationMeters: 331 }
+
+    it('keeps the latest site seen, and the one it had when none is seen', () => {
+      const seen = withSite(nothingRemembered, phoenix)
+      const moved = withSite(seen, { ...phoenix, elevationMeters: 400 })
+
+      expect(seen.site).toEqual(phoenix)
+      expect(withSite(seen, undefined)).toBe(seen)
+      expect(moved.site).toEqual({ ...phoenix, elevationMeters: 400 })
+    })
+
+    it('stays the same state when the same site is seen again, so nothing is written', () => {
+      const seen = withSite(nothingRemembered, phoenix)
+
+      expect(withSite(seen, { ...phoenix })).toBe(seen)
     })
   })
 })

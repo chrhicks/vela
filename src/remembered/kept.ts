@@ -17,13 +17,14 @@ const Kept = Schema.Struct({
   lastCooler: Schema.optionalKey(Schema.NullOr(CoolerAtStart)),
   lightTargets: Schema.optionalKey(Schema.Array(Schema.Struct({ target: Schema.String, at: Schema.Finite }))),
   shortlist: Schema.optionalKey(Schema.Array(Schema.String)),
+  site: Schema.optionalKey(Schema.NullOr(Schema.Struct({ latitudeDegrees: Schema.Finite, longitudeDegrees: Schema.Finite, elevationMeters: Schema.Finite }))),
 })
 
 const decodeKept = Schema.decodeUnknownEffect(Schema.fromJsonString(Kept))
 
 const reasonOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
-const keptOf = ({ lastLight, cameraAngle, centres, camera, targetCoolers, lastCooler, lightTargets, shortlist }: Remembered): typeof Kept.Type => ({
+const keptOf = ({ lastLight, cameraAngle, centres, camera, targetCoolers, lastCooler, lightTargets, shortlist, site }: Remembered): typeof Kept.Type => ({
   lastLight: lastLight === undefined ? null : { exposureSeconds: lastLight.exposureSeconds, frames: lastLight.frames ?? null, at: lastLight.at },
   cameraAngle: cameraAngle ?? null,
   centres,
@@ -32,9 +33,10 @@ const keptOf = ({ lastLight, cameraAngle, centres, camera, targetCoolers, lastCo
   lastCooler: lastCooler ?? null,
   lightTargets,
   ...(shortlist === undefined ? {} : { shortlist }),
+  site: site ?? null,
 })
 
-const rememberedOf = ({ lastLight, cameraAngle, centres, camera, targetCoolers, lastCooler, lightTargets, shortlist }: typeof Kept.Type): Remembered => ({
+const rememberedOf = ({ lastLight, cameraAngle, centres, camera, targetCoolers, lastCooler, lightTargets, shortlist, site }: typeof Kept.Type): Remembered => ({
   lastLight: lastLight === null ? undefined : { exposureSeconds: lastLight.exposureSeconds, frames: lastLight.frames ?? undefined, at: lastLight.at },
   cameraAngle: cameraAngle ?? undefined,
   centres,
@@ -44,6 +46,7 @@ const rememberedOf = ({ lastLight, cameraAngle, centres, camera, targetCoolers, 
   lightRun: undefined,
   lightTargets: lightTargets ?? [],
   shortlist,
+  site: site ?? undefined,
 })
 
 const written = (path: string) => Effect.promise(() => stat(path).then(() => true, () => false))

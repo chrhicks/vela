@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { Forecast } from '../../state/forecast.ts'
 import type { Forecasts } from './forecasts.ts'
 import { ForecastRefused, makeForecastNights } from './night.ts'
+import { knownSiteOf } from '../pointing/target.ts'
+import { nothingRemembered, withSite } from '../remembered/remembered.ts'
+import { makePicture } from '../rig/picture.ts'
 
 const phoenix = { latitudeDegrees: 33.45, longitudeDegrees: -112.07, elevationMeters: 331 }
 const sourceState = { ageSeconds: 30, failing: false }
@@ -40,5 +43,13 @@ describe('the forecast for a night', () => {
     const refusal = await Effect.runPromise(Effect.flip(nights.night(Date.parse('2026-06-21T12:00:00Z'))))
 
     expect(refusal.refusal).toEqual({ code: 'no-night' })
+  })
+
+  it('answers from the remembered site when the stream holds nothing from the mount', async () => {
+    const { asked, nights } = nightsFor(knownSiteOf(makePicture(), 'mount', withSite(nothingRemembered, phoenix).site))
+    const answer = await Effect.runPromise(nights.night(afternoon))
+
+    expect(answer).toMatchObject({ at: afternoon, cloudyPercent: 50 })
+    expect(asked).toHaveLength(1)
   })
 })

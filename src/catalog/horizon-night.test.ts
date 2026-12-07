@@ -6,6 +6,9 @@ import { nightTimes } from '../sky/darkness.ts'
 import { noHorizon, type Horizon } from '../horizon/horizon.ts'
 import { makeHorizonNights } from './horizon-night.ts'
 import { testCatalog } from './testing.ts'
+import { knownSiteOf } from '../pointing/target.ts'
+import { withSite, nothingRemembered } from '../remembered/remembered.ts'
+import { makePicture } from '../rig/picture.ts'
 
 const phoenix = { latitudeDegrees: 33.45, longitudeDegrees: -112.07, elevationMeters: 331 }
 const afternoon = Date.UTC(2026, 10, 15, 22, 0, 0)
@@ -120,5 +123,16 @@ describe('the night of a catalog target', () => {
     expect(answer.frame.firstCleanAt).toBeGreaterThanOrEqual(night.darkAt!)
     expect(answer.frame.firstCleanAt).toBeGreaterThanOrEqual(answer.clear[0]!.from)
     expect((answered('orion', afternoon) as HorizonNight).frame.angleDegrees).toBeNull()
+  })
+})
+
+describe('the night of a target with the mount off', () => {
+  it('answers from the remembered site when the stream holds nothing from the mount', () => {
+    const remembered = withSite(nothingRemembered, phoenix)
+    const answer = Effect.runSync(
+      makeHorizonNights({ catalog: testCatalog, site: () => knownSiteOf(makePicture(), 'mount', remembered.site), horizon: noHorizon, horizonFileLoaded: false, meridianLimitDegrees: () => undefined, cameraAngleDegrees: () => undefined, naming, settings }).night('orion', afternoon),
+    )
+
+    expect(answer).toMatchObject({ target: { id: 'orion' }, night: '2026-11-15', times: { duskAt: night.duskAt, dawnAt: night.dawnAt } })
   })
 })
