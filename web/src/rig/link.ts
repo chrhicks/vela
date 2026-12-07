@@ -1,4 +1,5 @@
 import type { Run } from '../../../state/run.ts'
+import { rigSilent } from '../../../state/silence.ts'
 import { serviceNow } from './service-clock.ts'
 import type { Link } from './store.ts'
 
@@ -11,7 +12,5 @@ export function linkProblem(link: Link, run: Run | undefined, heardAt: number | 
   if (link.status === 'lost' || (link.limits !== undefined && quietSeconds > link.limits.lostAfterSeconds)) return { _tag: 'NoConnection', since: lastHeardLocally }
   if (link.beat === undefined || link.limits === undefined || heardAt === undefined || run?.status !== 'capturing') return undefined
 
-  const silentSeconds = ((serviceNow(link, localNow) ?? heardAt) - heardAt) / 1000
-
-  return silentSeconds > link.limits.rigSilentAfterSeconds ? { _tag: 'RigSilent', since: heardAt } : undefined
+  return rigSilent(heardAt, serviceNow(link, localNow) ?? heardAt, link.limits.rigSilentAfterSeconds) ? { _tag: 'RigSilent', since: heardAt } : undefined
 }

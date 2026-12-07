@@ -3,6 +3,7 @@ import { siteOf } from '../pointing/target.ts'
 import { nightTimes, type NightTimes } from '../sky/darkness.ts'
 import { formatDuration, meridianText, secondsToMeridianLimit } from '../sky/meridian.ts'
 import type { Value } from '../../state/entry.ts'
+import { silentSeconds } from '../../state/silence.ts'
 import type { Picture, Property } from './picture.ts'
 
 export type Status = 'current' | 'stale' | 'unknown'
@@ -79,8 +80,8 @@ function worst(statuses: ReadonlyArray<Status>): Status {
 export function makeNight(picture: Picture, settings: NightSettings, now: number): Night {
   const rig = picture.rig()
   const heardAt = picture.heardAt()
-  const silentMs = heardAt === undefined ? undefined : now - heardAt
-  const phase: Phase = !picture.isReady() ? 'loading' : silentMs === undefined ? 'no-connection' : silentMs > settings.silenceMs ? 'silent' : 'live'
+  const silent = silentSeconds(heardAt, now)
+  const phase: Phase = !picture.isReady() ? 'loading' : silent === undefined ? 'no-connection' : silent * 1000 > settings.silenceMs ? 'silent' : 'live'
 
   function connected(device: string): boolean | undefined {
     const property = picture.property(device, 'CONNECTION')
@@ -258,7 +259,7 @@ export function makeNight(picture: Picture, settings: NightSettings, now: number
       connectedAt: rig?.at,
       connection: rig?.connection,
       indiserver: picture.indi(),
-      silentSeconds: silentMs === undefined ? undefined : Math.floor(silentMs / 1000),
+      silentSeconds: silent === undefined ? undefined : Math.floor(silent),
     },
     devices,
     prepare: makePrepareView(picture, { focuser: ids.focuser, box: ids.box, focuserNudgeSteps: settings.focuserNudgeSteps }),

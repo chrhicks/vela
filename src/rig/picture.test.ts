@@ -136,6 +136,15 @@ describe('picture', () => {
     expect(picture.heardAt()).toBe(t(1))
   })
 
+  it('never moves the time last heard back for an entry stamped earlier than one already applied', () => {
+    const picture = makePicture()
+
+    picture.apply(wire(t(2), 'set', 'mount', 'TELESCOPE_PARK', { PARK: true }, 'Ok'))
+    picture.apply(wire(t(1), 'set', 'mount', 'TELESCOPE_PARK', { PARK: false }, 'Ok'))
+
+    expect(picture.heardAt()).toBe(t(2))
+  })
+
   it('keeps the time a replayed rig entry was sent, not the time it was applied', () => {
     const picture = makePicture()
     const sentAt = Date.now() - 12 * 24 * 60 * 60 * 1000
