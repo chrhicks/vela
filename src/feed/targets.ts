@@ -1,9 +1,9 @@
-import { Context, Effect } from 'effect'
+import { Context, DateTime, Effect } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 import type { Refusal } from '../../state/commands.ts'
 import { BestPlacedAsked, bestPlacedPath, catalogPath, TargetAsked, targetPath, TargetSearch, targetsPath, type TargetFacts, type TargetFound } from '../../state/targets.ts'
 
-export class Targets extends Context.Service<Targets, { readonly search: (text: string) => Effect.Effect<ReadonlyArray<TargetFound>>; readonly bestPlaced: (asked: BestPlacedAsked) => Effect.Effect<ReadonlyArray<TargetFound>>; readonly facts: (id: string) => Effect.Effect<TargetFacts | undefined>; readonly size: number }>()('vela/Targets') {}
+export class Targets extends Context.Service<Targets, { readonly search: (text: string) => Effect.Effect<ReadonlyArray<TargetFound>>; readonly bestPlaced: (asked: BestPlacedAsked) => Effect.Effect<ReadonlyArray<TargetFound>>; readonly facts: (id: string, at: number | undefined) => Effect.Effect<TargetFacts | undefined>; readonly size: number }>()('vela/Targets') {}
 
 const malformed: Refusal = { code: 'malformed' }
 
@@ -38,8 +38,8 @@ export const TargetRoute = HttpRouter.add(
   targetPath,
   Effect.gen(function* () {
     const targets = yield* Targets
-    const { id } = yield* HttpServerRequest.schemaSearchParams(TargetAsked)
-    const facts = yield* targets.facts(id)
+    const { id, at } = yield* HttpServerRequest.schemaSearchParams(TargetAsked)
+    const facts = yield* targets.facts(id, at === undefined ? undefined : DateTime.toEpochMillis(at))
 
     return facts === undefined ? refused(404, { code: 'unknown-target', text: id }) : answer(facts)
   }).pipe(Effect.catchTag('SchemaError', () => Effect.succeed(refused(400, malformed)))),

@@ -19,7 +19,7 @@ export type TargetId = typeof TargetId.Type
 
 export const TargetSearch = Schema.Struct({ q: Schema.String })
 
-export const TargetAsked = Schema.Struct({ id: Schema.String })
+export const TargetAsked = Schema.Struct({ id: Schema.String, at: Schema.optionalKey(Schema.DateTimeUtcFromString) })
 
 export const ListShown = Schema.Literals(['all', 'dual-band'])
 

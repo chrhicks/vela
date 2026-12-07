@@ -26,8 +26,8 @@ const listing = (address: string): Effect.Effect<Listing> =>
     Effect.catchTags({ UnknownError: () => Effect.succeed<Listing>({ status: 'unreachable' }), SchemaError: () => Effect.succeed<Listing>({ status: 'unreachable' }) }),
   )
 
-const facts = (id: string): Effect.Effect<FactsAnswer> =>
-  asked(`${targetPath}?id=${encodeURIComponent(id)}`).pipe(
+const facts = (id: string, at: number | undefined): Effect.Effect<FactsAnswer> =>
+  asked(`${targetPath}?${new URLSearchParams({ id, ...(at === undefined ? {} : { at: new Date(at).toISOString() }) })}`).pipe(
     Effect.flatMap(response =>
       response.status === unknownStatus
         ? Effect.succeed<FactsAnswer>({ status: 'unknown' })
@@ -50,7 +50,7 @@ export const findTargets = (text: string): Promise<Listing> => Effect.runPromise
 
 export const bestPlacedTargets = (asked: BestPlacedAsked): Promise<Listing> => Effect.runPromise(listing(`${bestPlacedPath}?${new URLSearchParams(asked)}`))
 
-export const targetFacts = (id: string): Promise<FactsAnswer> => Effect.runPromise(facts(id))
+export const targetFacts = (id: string, at: number | undefined): Promise<FactsAnswer> => Effect.runPromise(facts(id, at))
 
 export const skyTonight = (): Promise<SkyReading> => Effect.runPromise(sky)
 
