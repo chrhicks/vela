@@ -69,7 +69,7 @@ export function rig(state: RigState, entry: RigEntry): Result.Result<RigState, M
       devices: nextDevices,
       guiding: guiding(state.guiding, entry),
       trends: trends(state.trends, entry, nextDevices),
-      heardAt: fromRig(entry) ? entry.at : state.heardAt,
+      heardAt: fromRig(entry) ? Math.max(state.heardAt ?? entry.at, entry.at) : state.heardAt,
       connectedAt: entry.kind === 'client.connected' ? entry.at : state.connectedAt,
       writes: writes(state.writes, entry),
       operations: operations(state.operations, entry),

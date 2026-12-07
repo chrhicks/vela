@@ -17,6 +17,7 @@ import { MountGuiding } from './mount.ts'
 import { hourAngleOfRa, pierSideOf, RehearsalGoto, siteReported } from './rehearse.ts'
 import { RehearsalRunning } from './rehearsing.ts'
 import { StartRunning } from './start.ts'
+import { rigSilence } from '../../state/silence.ts'
 
 export class SweepFrames extends Context.Service<
   SweepFrames,
@@ -214,11 +215,11 @@ export const sweepControls = Effect.gen(function* () {
       Effect.gen(function* () {
         const rig = yield* feed.current
         const now = yield* Clock.currentTimeMillis
-        const silentSeconds = rig.heardAt === undefined ? undefined : (now - rig.heardAt) / 1000
+        const silence = rigSilence(rig.heardAt, now, rigSilentAfterSeconds)
         const site = siteReported(rig)
         const coordinates = rig.devices.mount.EQUATORIAL_EOD_COORD?.values
 
-        if (silentSeconds === undefined || silentSeconds > rigSilentAfterSeconds) return yield* refusedWith({ code: 'rig-silent', seconds: Math.round(silentSeconds ?? 0) })
+        if (silence !== undefined) return yield* refusedWith(silence)
         if (rig.devices.mount.CONNECTION?.values.CONNECT !== true) return yield* refusedWith({ code: 'not-connected', device: 'mount' })
         if (site === undefined) return yield* refusedWith({ code: 'not-reported', device: 'mount', property: 'GEOGRAPHIC_COORD' })
         if (coordinates === undefined) return yield* refusedWith({ code: 'not-reported', device: 'mount', property: 'EQUATORIAL_EOD_COORD' })

@@ -228,6 +228,15 @@ describe('Start a target', () => {
     }
   })
 
+  it('refuses a rig never heard with no silent time, rather than 0 s', async () => {
+    const { heardAt: _heard, ...neverHeard } = ready()
+    const rig = setup({ rig: neverHeard })
+    const answer = await rig.press('orion', 60, 1)
+
+    expect(answer).toMatchObject({ failure: { refusal: { code: 'rig-silent' } } })
+    expect(answer).not.toMatchObject({ failure: { refusal: { seconds: expect.any(Number) } } })
+  })
+
   it('stops for the night: ends the run, stops guiding, goes home and waits, then turns tracking and the cooler off', async () => {
     const { did, stopForTheNight } = setup({ running: true })
 

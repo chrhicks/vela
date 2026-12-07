@@ -127,6 +127,14 @@ describe('night', () => {
     expect(deviceOf(night, 'phd2').fields[0]).toMatchObject({ text: '—', status: 'unknown' })
   })
 
+  it('counts a rig entry stamped a little ahead of this clock as just heard, never a negative silence', () => {
+    const picture = rigWithAll()
+    const night = makeNight(picture, settings, t(1) - 700)
+
+    expect(night.rig.silentSeconds).toBe(0)
+    expect(night.phase).toBe('live')
+  })
+
   it('shows every value stale, never current, once the rig program has been silent longer than the setting', () => {
     const picture = rigWithAll()
     const night = makeNight(picture, settings, t(3) + 10_001)
