@@ -15,6 +15,7 @@ import { guidingControls } from './guiding.ts'
 import { MountRuns } from './mount.ts'
 import { RehearsalRunning } from './rehearsing.ts'
 import { endOfMove, guidingSettled } from './settle.ts'
+import { rigSilence } from '../../state/silence.ts'
 
 export class TargetCatalog extends Context.Service<TargetCatalog, { readonly find: (id: string) => CatalogTarget | undefined }>()('vela/TargetCatalog') {}
 
@@ -158,13 +159,13 @@ export const startControls = Effect.gen(function* () {
 
         const rig = yield* feed.current
         const now = yield* Clock.currentTimeMillis
-        const silentSeconds = rig.heardAt === undefined ? undefined : (now - rig.heardAt) / 1000
+        const silence = rigSilence(rig.heardAt, now, rigSilentAfterSeconds)
         const controls = rig.devices.primary.CCD_CONTROLS?.values
         const gain = controls?.Gain
         const offset = controls?.Offset
         const limits = rig.devices.primary.CCD_TEMPERATURE?.limits?.['CCD_TEMPERATURE_VALUE']
 
-        if (silentSeconds === undefined || silentSeconds > rigSilentAfterSeconds) return yield* refusedWith({ code: 'rig-silent', seconds: Math.round(silentSeconds ?? 0) })
+        if (silence !== undefined) return yield* refusedWith(silence)
         if (rig.devices.mount.CONNECTION?.values.CONNECT !== true) return yield* refusedWith({ code: 'not-connected', device: 'mount' })
         if (gain === undefined || offset === undefined) return yield* refusedWith({ code: 'not-connected', device: 'primary' })
         if (cooler.state === 'on' && limits !== undefined && (cooler.celsius < limits.min || cooler.celsius > limits.max)) return yield* refusedWith({ code: 'out-of-range', value: cooler.celsius, ...limits })

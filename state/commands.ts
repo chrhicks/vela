@@ -125,7 +125,7 @@ export const Refusal = Schema.Union([
   Schema.Struct({ code: Schema.Literal('rehearsal-active') }),
   Schema.Struct({ code: Schema.Literal('sweep-active') }),
   Schema.Struct({ code: Schema.Literal('no-run') }),
-  Schema.Struct({ code: Schema.Literal('rig-silent'), seconds: Schema.Number }),
+  Schema.Struct({ code: Schema.Literal('rig-silent'), seconds: Schema.optional(Schema.Number) }),
   Schema.Struct({ code: Schema.Literal('out-of-range'), value: Schema.Number, min: Schema.Number, max: Schema.Number }),
   Schema.Struct({ code: Schema.Literal('malformed') }),
   Schema.Struct({ code: Schema.Literal('unreachable') }),

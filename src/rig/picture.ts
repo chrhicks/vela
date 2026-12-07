@@ -159,7 +159,7 @@ export function makePicture() {
       else if (entry.kind.startsWith('phd2.')) applyPhd2(entry)
       else return
 
-      heardAt = entry.at
+      heardAt = Math.max(heardAt ?? entry.at, entry.at)
     },
 
     caughtUp() {

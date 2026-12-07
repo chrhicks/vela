@@ -37,7 +37,7 @@ export const spoolDir = '/spool'
 
 export const fastSettings: CaptureSettings = { device: 'primary', spoolDir, measureDir: `${spoolDir}/measure`, settleMs: 60, exposureSilenceMs: 40, failuresInRow: 3, telescope: undefined, filterNames: { in: 'Example band', out: 'None' }, filterInSuffix: 'dual' }
 
-export function fakeCamera(options: { exposures?: Exposure[]; settings?: Partial<CaptureSettings>; omit?: string[]; onEvent?: (event: RunEvent) => void } = {}) {
+export function fakeCamera(options: { exposures?: Exposure[]; settings?: Partial<CaptureSettings>; omit?: string[]; onEvent?: (event: RunEvent) => void; announced?: boolean } = {}) {
   const picture = makePicture()
   const events: RunEvent[] = []
   const script: CameraScript = { exposures: options.exposures ?? [], refuse: new Map(), silent: new Set(), ignore: new Set(), sent: [] }
@@ -137,8 +137,10 @@ export function fakeCamera(options: { exposures?: Exposure[]; settings?: Partial
     onChange: () => undefined,
   })
 
-  feed(connected(startedAt))
-  feed(indiserver(startedAt + 1, 'connected'))
+  if (options.announced ?? true) {
+    feed(connected(startedAt))
+    feed(indiserver(startedAt + 1, 'connected'))
+  }
 
   for (const [property, values, state] of baseline) if (!(options.omit ?? []).includes(property)) feed(wire(startedAt + (tick += 2), 'def', 'primary', property, values, state))
 

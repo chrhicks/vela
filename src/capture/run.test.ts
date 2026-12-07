@@ -41,6 +41,19 @@ describe('a capture run on a scripted camera', () => {
     expect(camera.runFile.read()).toBeUndefined()
   })
 
+  it('runs on devices the rig reports without its connection message, as when they power on under a rig program already running', async () => {
+    const camera = fakeCamera({ announced: false })
+
+    expect(camera.picture.rig()).toBeUndefined()
+    expect(await runToEnd(camera)).toMatchObject({ reason: 'done', counted: 3 })
+  })
+
+  it('refuses while the stream holds nothing from the rig', () => {
+    const camera = fakeCamera({ announced: false, omit: ['CCD_EXPOSURE', 'CCD_FILE_PATH', 'UPLOAD_MODE', 'UPLOAD_SETTINGS', 'FITS_HEADER', 'CCD_FRAME_TYPE', 'CCD_CONTROLS', 'CCD_TEMPERATURE', 'CCD_COOLER'] })
+
+    expect(camera.capture.start(request)).toEqual({ ok: false, reason: 'the stream holds nothing from the rig' })
+  })
+
   it('a set that waits for the setpoint exposes nothing until the camera says the temperature is reached', async () => {
     const camera = fakeCamera()
     const started = camera.capture.start({ ...request, waitForSetpoint: true })

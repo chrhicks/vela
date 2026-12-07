@@ -10,6 +10,7 @@ import { Statement } from '../../components/Statement.tsx'
 import { autofocusChart } from '../../rig/autofocus-chart.ts'
 import { useRig } from '../../rig/store.ts'
 import { LaunchStep } from './LaunchStep.tsx'
+import { focusProgress } from './live.ts'
 import { StoppedAlert } from './StoppedAlert.tsx'
 import { useFilterAnswer } from './use-filter-answer.ts'
 
@@ -33,7 +34,7 @@ export function FocusStep() {
   const total = state.positions.length + 1
 
   return (
-    <LaunchStep step={5} title="Autofocus" facts={[state.samples.length === 0 ? 'Starting' : `Sample ${state.samples.length} of ${total}`, `Filter ${filter ?? unknown}`]}>
+    <LaunchStep step={5} title="Autofocus" facts={[focusProgress(focus, state.samples.length, total), `Filter ${filter ?? unknown}`]}>
       {stopped === undefined ? null : (
         <StoppedAlert what="Autofocus" ended={stopped}>
           <ActionLink to="/launch/filter">Try again</ActionLink>
@@ -51,7 +52,13 @@ export function FocusStep() {
         ]}
       />
 
-      {stopped === undefined ? <Statement size="instruction">Walk in</Statement> : null}
+      {focus === undefined ? (
+        <div>
+          <ActionLink to="/launch/filter">Answer the filter to start</ActionLink>
+        </div>
+      ) : null}
+
+      {focus?.status === 'running' ? <Statement size="instruction">Walk in</Statement> : null}
     </LaunchStep>
   )
 }

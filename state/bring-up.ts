@@ -1,6 +1,7 @@
 import type { DeviceName, Devices } from './devices.ts'
 import type { Value } from './entry.ts'
 import type { RigState } from './rig.ts'
+import { rigSilent } from './silence.ts'
 
 export const neededReadings: { readonly [Name in DeviceName]: ReadonlyArray<keyof Devices[Name]> } = {
   mount: ['GEOGRAPHIC_COORD', 'TIME_UTC', 'EQUATORIAL_EOD_COORD'],
@@ -45,6 +46,6 @@ export function deviceBringUp<Name extends DeviceName>(rig: RigState, device: Na
 }
 
 export const rigProgramUp = (rig: Pick<RigState, 'heardAt'>, serviceNow: number | undefined, silentAfterSeconds: number | undefined) =>
-  rig.heardAt !== undefined && serviceNow !== undefined && silentAfterSeconds !== undefined && serviceNow - rig.heardAt <= silentAfterSeconds * 1000
+  serviceNow !== undefined && silentAfterSeconds !== undefined && !rigSilent(rig.heardAt, serviceNow, silentAfterSeconds)
 
 export const guiderHeard = (rig: RigState) => rig.guiding.link === 'connected'

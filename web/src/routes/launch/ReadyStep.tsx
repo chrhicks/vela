@@ -19,7 +19,7 @@ export function ReadyStep() {
   const ready = liveReady(rig, useRigProgramUp(), { done: checklist.filter(item => ticked.done.has(item)).length, of: checklist.length }, link.launch?.alignGoodArcmin)
 
   return (
-    <LaunchStep step={6} title="Rig ready" facts={ready.focusedAt === undefined ? [] : [clockTime(ready.focusedAt)]} action={<PillLink to="/?pick">Pick target</PillLink>}>
+    <LaunchStep step={6} title="Ready check" facts={ready.focusedAt === undefined ? [] : [clockTime(ready.focusedAt)]} action={<PillLink to="/?pick">Pick target</PillLink>}>
       <Statement size="verdict">{ready.allGood ? 'Go inside' : 'Not ready'}</Statement>
 
       <Readings
