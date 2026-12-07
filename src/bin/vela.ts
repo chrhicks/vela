@@ -22,7 +22,7 @@ import { makeSsh } from '../frames/ssh.ts'
 import { makeFrameStats, saveStats, solveFrame } from '../frames/stats.ts'
 import { makeStacks, type StackCount } from '../stack/stacks.ts'
 import { makePointing } from '../pointing/pointing.ts'
-import { meridianLimitDegreesOf, siteOf } from '../pointing/target.ts'
+import { knownSiteOf, meridianLimitDegreesOf, siteOf } from '../pointing/target.ts'
 import { makePrepare } from '../prepare/prepare.ts'
 import { makeFocusDrift } from '../rig/focus.ts'
 import { makeAutofocus } from '../focus/autofocus.ts'
@@ -84,7 +84,7 @@ import { readWireBody } from '../stream/json.ts'
 import { Broker, brokerOf, followRig, type Followed } from '../stream/follow.ts'
 import { readHistory } from '../stream/history.ts'
 import { keep, readKept } from '../remembered/kept.ts'
-import { coolerFor, lastCentreNear, nothingRemembered, remember, shortlistOf, withShortlistEdit } from '../remembered/remembered.ts'
+import { coolerFor, lastCentreNear, nothingRemembered, remember, shortlistOf, withShortlistEdit, withSite, type Remembered } from '../remembered/remembered.ts'
 import { Recalled } from '../feed/remembered.ts'
 import { keepLine } from '../review/keep.ts'
 import { placeFrame } from '../review/place.ts'
@@ -158,9 +158,11 @@ console.error(`vela: the horizon sweep's records were read in ${Date.now() - hor
 
 let remembered = nothingRemembered
 
+const knownSite = () => knownSiteOf(picture, settings.devices.mount, remembered.site)
+
 const placedTargets = makePlacedTargets({
   catalog,
-  site: () => siteOf(picture, settings.devices.mount),
+  site: knownSite,
   lastCentreNear: position => lastCentreNear(remembered, position, settings.pointing.sameFramingDegrees),
   lastCoolerFor: id => coolerFor(remembered, id),
   horizon,
@@ -168,7 +170,7 @@ const placedTargets = makePlacedTargets({
 })
 const horizonNights = makeHorizonNights({
   catalog,
-  site: () => siteOf(picture, settings.devices.mount),
+  site: knownSite,
   horizon,
   horizonFileLoaded: horizon !== noHorizon,
   meridianLimitDegrees: () => meridianLimitDegreesOf(picture, settings.devices.mount),
@@ -177,7 +179,7 @@ const horizonNights = makeHorizonNights({
   settings: { ...settings.horizonNight, upLineDegrees: settings.pointing.upLineDegrees },
 })
 const forecastNights = makeForecastNights({
-  site: () => siteOf(picture, settings.devices.mount),
+  site: knownSite,
   forecasts: await runHandledPromise(makeForecasts({ source: fetchSource(settings.forecast), settings: settings.forecast, report: line => Effect.sync(() => console.error(`vela: ${line}`)) })),
   cloudyPercent: settings.horizonNight.cloudyPercent,
 })
@@ -573,7 +575,7 @@ const feedApp = FeedServer.pipe(
       }),
       Layer.succeed(SkyNow, {
         tonight: Effect.map(Clock.currentTimeMillis, at => {
-          const site = siteOf(picture, settings.devices.mount)
+          const site = knownSite()
 
           return site === undefined ? null : skyTonight(site, at)
         }),
@@ -640,6 +642,15 @@ const keepRemembered = Effect.suspend(() => (keptReadable ? keep(settings.rememb
   Effect.catchTag('RememberedUnwritable', error => logProblem(`what Vela remembers could not be kept in ${error.path}: ${error.reason}`)),
 )
 
+const rememberWith = (next: (before: Remembered) => Remembered) =>
+  Effect.suspend(() => {
+    const before = remembered
+
+    remembered = next(before)
+
+    return caughtUp && remembered !== before ? keepRemembered : Effect.void
+  })
+
 const firstFramesCheck = makeFirstFramesCheck({
   limits: settings.firstFrames,
   announce: checked => publishEntry(stream.vela('first-frames'), 'vela.first-frames', checked.run, checked),
@@ -655,16 +666,9 @@ const handleMessage = (message: Message) =>
         }),
       ),
     ),
-    Effect.tap(entry =>
-      Effect.suspend(() => {
-        const before = remembered
-
-        remembered = remember(before, entry)
-
-        return caughtUp && remembered !== before ? keepRemembered : Effect.void
-      }),
-    ),
+    Effect.tap(entry => rememberWith(before => remember(before, entry))),
     Effect.tap(entry => Effect.sync(() => observe(entry))),
+    Effect.tap(() => rememberWith(before => withSite(before, siteOf(picture, settings.devices.mount)))),
     Effect.tap(() => Effect.flatMap(feed.current, rig => Effect.sync(() => (caughtUp ? firstFramesCheck.observe(rig) : undefined)))),
     Effect.catchTag('UnreadableMessage', error => logProblem(`${error.subject} #${error.seq} could not be read: ${error.issue}`)),
     Effect.asVoid,

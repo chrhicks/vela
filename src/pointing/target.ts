@@ -33,6 +33,8 @@ export function siteOf(picture: Pick<Picture, 'property'>, mount: string): Site 
   return siteAt(latitude, longitude, typeof elevation === 'number' ? elevation : undefined)
 }
 
+export const knownSiteOf = (picture: Pick<Picture, 'property'>, mount: string, remembered: Site | undefined): Site | undefined => siteOf(picture, mount) ?? remembered
+
 export function targetOf(found: CatalogTarget, at: number): Target {
   const ofDate = toMount(found, new Date(at))
 

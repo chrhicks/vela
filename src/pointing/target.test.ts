@@ -4,7 +4,7 @@ import type { CatalogTarget } from '../catalog/types.ts'
 import { TargetId } from '../../state/targets.ts'
 import { makePicture } from '../rig/picture.ts'
 import { connected, phoenixLongitude, startedAt, wire } from '../testing/entries.ts'
-import { meridianLimitAt, siteOf, targetOf } from './target.ts'
+import { knownSiteOf, meridianLimitAt, siteOf, targetOf } from './target.ts'
 
 const madeUp = (raDegrees: number, decDegrees: number): CatalogTarget => ({ id: TargetId.make('made-up'), name: 'X 1', commonName: null, type: 'Galaxy', raDegrees, decDegrees, majorAxisArcminutes: null, minorAxisArcminutes: null, nameCitations: 0, inHydrogenRegionCatalog: 0 })
 
@@ -66,5 +66,13 @@ describe('the site and the meridian limit', () => {
     expect(minutesLeft).toBeCloseTo(80 / 1.0027379093, 1)
     expect(meridianLimitAt(mountPicture({ site: false }), 'mount', 5.5, at)).toBeUndefined()
     expect(meridianLimitAt(mountPicture({ limit: false }), 'mount', 5.5, at)).toBeUndefined()
+  })
+
+  it('takes the site the mount reports over the one remembered, and the remembered one with no mount', () => {
+    const remembered = { latitudeDegrees: 33.45, longitudeDegrees: -112.07, elevationMeters: 400 }
+
+    expect(knownSiteOf(mountPicture(), 'mount', remembered)).toEqual({ latitudeDegrees: 33.45, longitudeDegrees: phoenixLongitude - 360, elevationMeters: 331 })
+    expect(knownSiteOf(makePicture(), 'mount', remembered)).toBe(remembered)
+    expect(knownSiteOf(makePicture(), 'mount', undefined)).toBeUndefined()
   })
 })

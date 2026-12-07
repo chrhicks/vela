@@ -4,8 +4,11 @@ import { join } from 'node:path'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { entry } from '../../state/testing.ts'
+import { siteOf } from '../pointing/target.ts'
+import { makePicture } from '../rig/picture.ts'
+import { connected, phoenixLongitude, startedAt, wire } from '../testing/entries.ts'
 import { keep, readKept } from './kept.ts'
-import { lastCentreNear, nothingRemembered, remember, shortlistOf, type Remembered } from './remembered.ts'
+import { lastCentreNear, nothingRemembered, remember, shortlistOf, withSite, type Remembered } from './remembered.ts'
 
 const folder = () => mkdtemp(join(tmpdir(), 'vela-remembered-'))
 
@@ -21,6 +24,7 @@ const earlier: Remembered = {
   lightRun: undefined,
   lightTargets: [{ target: 'orion', at: 1 * day }],
   shortlist: ['orion', 'triangulum'],
+  site: { latitudeDegrees: 33.45, longitudeDegrees: -112.07, elevationMeters: 331 },
 }
 
 describe('what Vela remembers, kept in a file', () => {
@@ -125,5 +129,25 @@ describe('what Vela remembers, kept in a file', () => {
 
     expect(shortlistOf(kept, 5, () => true)).toEqual(['triangulum', 'orion'])
     expect(shortlistOf(later, 5, () => true)).toEqual(['soul', 'triangulum', 'orion'])
+  })
+
+  it('keeps the site the mount last reported, so it is known after a restart with the mount off', async () => {
+    const path = join(await folder(), 'remembered.json')
+    const picture = makePicture()
+
+    picture.apply(connected(startedAt))
+    picture.apply(wire(startedAt, 'def', 'mount', 'GEOGRAPHIC_COORD', { LAT: 33.45, LONG: phoenixLongitude, ELEV: 331 }, 'Ok'))
+
+    await Effect.runPromise(keep(path, withSite(nothingRemembered, siteOf(picture, 'mount'))))
+
+    expect((await Effect.runPromise(readKept(path))).site).toEqual({ latitudeDegrees: 33.45, longitudeDegrees: phoenixLongitude - 360, elevationMeters: 331 })
+  })
+
+  it('reads a file kept before the site as knowing no site', async () => {
+    const path = join(await folder(), 'remembered.json')
+
+    await writeFile(path, JSON.stringify({ lastLight: null, cameraAngle: null, centres: [], shortlist: ['orion'] }))
+
+    expect((await Effect.runPromise(readKept(path))).site).toBeUndefined()
   })
 })
