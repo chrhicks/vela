@@ -3,6 +3,7 @@ import { checkOf } from '../../../../state/autofocus.ts'
 import type { FilterAnswer } from '../../../../state/commands.ts'
 import type { Value } from '../../../../state/entry.ts'
 import type { DeviceName } from '../../../../state/devices.ts'
+import type { Operation } from '../../../../state/operations.ts'
 import type { RigState } from '../../../../state/rig.ts'
 import type { Change, Device } from './stub.ts'
 
@@ -63,4 +64,27 @@ export function liveReady(rig: RigState, rigUp: boolean, checklist: { readonly d
     focusedAt: focus?.status === 'ended' ? focus.endedAt : undefined,
     allGood: checklist.done === checklist.of && devices.set === devices.of && alignGood && filter !== undefined && focusFound,
   }
+}
+
+export function focusProgress(focus: Operation | undefined, samples: number, total: number): string {
+  if (focus === undefined) return 'Not started'
+  if (samples > 0) return `Sample ${samples} of ${total}`
+
+  return focus.status === 'running' ? 'Starting' : 'No samples'
+}
+
+export function rigPcWord(rigUp: boolean, pcPressedAt: number | undefined, now: number): string {
+  if (rigUp) return 'Up'
+  if (pcPressedAt === undefined) return 'Not heard'
+
+  const seconds = Math.max(0, Math.floor((now - pcPressedAt) / 1000))
+
+  return `Booting ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+export const frameSpan = (frames: ReadonlyArray<number>): readonly [string, string] | undefined => {
+  const first = frames[0]
+  const last = frames.at(-1)
+
+  return first === undefined || last === undefined ? undefined : [`Frame ${first}`, `Frame ${last}`]
 }

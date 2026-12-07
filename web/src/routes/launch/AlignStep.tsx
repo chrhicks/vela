@@ -13,6 +13,7 @@ import { useLocalNow } from '../../rig/clock.ts'
 import { serviceNow } from '../../rig/service-clock.ts'
 import { useLink, useRig } from '../../rig/store.ts'
 import { LaunchStep } from './LaunchStep.tsx'
+import { frameSpan } from './live.ts'
 import { StoppedAlert } from './StoppedAlert.tsx'
 import { useChecklist } from './use-checklist.ts'
 
@@ -50,6 +51,7 @@ export function AlignStep() {
   const ago = lastFrameAt === undefined || now === undefined ? undefined : `${Math.max(0, Math.round((now - lastFrameAt) / 1000))} s ago`
   const facts = [lastFrame === undefined ? 'Not started' : `Frame ${lastFrame}`, ...(ago === undefined ? [] : [ago]), ...(filterOut ? ['Filter out'] : [])]
   const shownTrend = trend(errors)
+  const labels = frameSpan(totals.map(point => point.x))
 
   const action = aligning ? (
     <CommandPill request={{ command: 'finishAlignment' }} onCarriedOut={() => navigate('/launch/filter')}>
@@ -91,7 +93,7 @@ export function AlignStep() {
         title="Total error ′"
         lines={[totals]}
         yTicks={niceTicks([0, ...totals.map(point => point.y)])}
-        xLabels={[`Frame ${totals[0]?.x ?? 3}`, `Frame ${totals.at(-1)?.x ?? 3}`]}
+        {...(labels === undefined ? {} : { xLabels: labels })}
         {...(totals.length === 0 ? {} : { band: { from: 0, to: goodArcmin } })}
       />
     </LaunchStep>
