@@ -18,20 +18,17 @@ Each route serves one moment of the night.
 ## Where things are
 
 - `src/App.tsx`: the routes.
-- `src/routes/<route>/`: one folder per route, with its pages, the components only it uses, and its stub values.
+- `src/routes/<route>/`: one folder per route, with its pages and the components only it uses.
 - `src/components/`: the pieces every route shares, each one `.tsx` file and one CSS module: `Page`, `PageHeader`, `Caption`, `Facts`, `Readings`, `Readout`, `StatusLine`, `Statement`, `Alert`, `Log`, `Chart`, `Picture`, `Choices`, `Field`, `ActionLink`, `ActionButton`, `PillLink`.
 - `src/styles/tokens.css`: the colours, type sizes and spacing. Components use these variables and no literal colours.
-- `src/stub/`: the sky picture and series the stubbed screens draw.
 
 ## State of the build
 
-Every screen is drawn. Real data reaches the page through `src/rig/`: the service's event stream folded into a store by the reducers in `state/`. On real data now: the run page's header, latest frame, rig line (readings, guiding, flip) and trend charts; the link banners (no connection, rig silent); and on `/launch` the set-up checklist, bring-up, alignment, the filter question and autofocus, with their commands sent to `POST /commands`.
+Every screen is drawn from real data. It reaches the page through `src/rig/`: the service's event stream folded into a store by the reducers in `state/`, the service's answers to its `GET` addresses, and commands sent to `POST /commands`.
 
-The target picker asks the service: `GET /targets/best-placed` with nothing typed, `GET /targets?q=` for a search, `GET /target?id=` for the chosen target, `GET /sky` for the header and `GET /remembered` for the last exposure and count and the camera angle (`src/rig/targets.ts`), each again every minute. Start sends `startTarget` with the chosen exposure and count and the Cooler row's setting (the target's remembered setpoint, from its facts' `lastCooler`, else `controls.coolerCelsius`, or Off); the service then sets the cooler, homes, stops guiding, slews and centres, focuses, guides and starts the run, and `/` lists those steps (`StartView.tsx`) until the run is capturing. Its sky picture is cut in the browser from the sky survey's tiles (`state/sky-cut.ts` finds, for each pixel of a 7° field, the tile and the pixel in it; `sky-picture.ts` loads the tiles from `/sky-tiles/` and draws), with the camera's frame over it to scale, turned and placed as it would be.
+The target picker asks the service: `GET /targets/best-placed` with nothing typed, `GET /targets?q=` for a search, `GET /target?id=` for the chosen target, `GET /sky` for the header and `GET /remembered` for the last exposure and count and the camera angle (`src/rig/targets.ts`), each again every minute. Start sends `startTarget` with the chosen exposure and count and the Cooler row's setting (the target's remembered setpoint, from its facts' `lastCooler`, else `controls.coolerCelsius`, or Off); the service then sets the cooler, homes, stops guiding, slews and centres, focuses, guides and starts the run, and `/` lists those steps (`StartingView.tsx`) until the run is capturing. Its sky picture is cut in the browser from the sky survey's tiles (`state/sky-cut.ts` finds, for each pixel of a 7° field, the tile and the pixel in it; `sky-picture.ts` loads the tiles from `/sky-tiles/` and draws), with the camera's frame over it to scale, turned and placed as it would be.
 
-The rest still reads a `stub.ts` beside its page, shaped like what the stream will give, so wiring it changes the source and leaves the components alone: the capture checks and the starting and night-over views, the ready step on `/launch` and `/controls`.
-
-The frame inspect view (`/frame/N`, `routes/inspect/FrameInspector.tsx`) shows the Nth kept frame of the run: its preview with a box to place by a click or a drag, that box at one screen pixel a camera pixel, and nine crops at the same scale from the corners, the edges and the centre. The crops come from `GET /frame-crop`, cut from the camera's file with the preview's brightness curves; `GET /frame-shape` gives the frame's size in camera pixels, and `state/crop-box.ts` works out each box.
+The frame inspect view (`/frame/N`, `routes/inspect/FramePage.tsx` over `routes/inspect/Inspector.tsx`) shows the Nth kept frame of the run: its preview with a box to place by a click or a drag, that box at one screen pixel a camera pixel, and nine crops at the same scale from the corners, the edges and the centre. The crops come from `GET /frame-crop`, cut from the camera's file with the preview's brightness curves; `GET /frame-shape` gives the frame's size in camera pixels, and `state/crop-box.ts` works out each box.
 
 The stack inspect view (`/stack`) is the same `routes/inspect/Inspector.tsx` over tonight's latest stack: `GET /stack-picture` for the whole, `GET /stack-crop` for each box and `GET /stack-shape` for its size. A stack pixel is a 2 × 2 colour superpixel binned again by the preview's `bin`, so 100 % on the stack is coarser than 100 % on a frame. Each crop address carries the stack's frame count, so a new frame brings new crops.
 
@@ -41,7 +38,7 @@ Six steps, one address each, on a phone: `set-up` (the checklist), `bring-up` (t
 
 ## / (the run)
 
-One address whose content follows the run: no run, the target picker (`READY`), the first-frames check (`LEAVE THE SCREEN`), capturing, capturing with an alert, and the night over (`READY TO CARRY IN`). On a desktop it is three columns to glance at; on a phone the same pieces are one column in a different order, with one picture and a switch between the latest frame and the stack. `routes/run/layout.module.css` holds both arrangements. While capturing, the header's Refocus and Re-guide pause the run, fix focus or guiding, and carry the same run on, with no stop and no new start.
+One address whose content follows the run: no run, the target picker (`READY`), the first-frames check (`LEAVE THE SCREEN`), capturing, and capturing with an alert. On a desktop it is three columns to glance at; on a phone the same pieces are one column in a different order, with one picture and a switch between the latest frame and the stack. `routes/run/layout.module.css` holds both arrangements. While capturing, the header's Refocus and Re-guide pause the run, fix focus or guiding, and carry the same run on, with no stop and no new start.
 
 The picker (`routes/run/picker/`) lists what is best placed now, all of it or only what is hinted for dual band, the most cited or the largest first, with how much of the frame's width each target spans; it filters as you type on any of a target's names, and shows the chosen target with the camera's frame drawn over it. Two things are set there, the exposure and when the run stops; the end time is worked out from them (`ends-by.ts`). A Horizon row above it says when the chosen target drops behind the horizon at its azimuth tonight ("behind the trees from 01:20") or, when it is below now and rises over it before the dark ends, when it clears ("behind the trees now, clears at 22:40"); where the line it crosses is the flat up line it says "below 30°" instead, and for a target that has not yet risen above the true horizon, "below the horizon now". Nothing is shown for a target that is up, or not up, all night. It reads the target's placement (`state/behind-trees.ts`), so it agrees with the list, and Start refuses nothing because of it. The chosen target is in the address (`&target=`), so on a phone the list and the chosen target are two screens.
 
@@ -61,9 +58,9 @@ Tonight's frames as the models judged them, newest first (`routes/review/`, on r
 
 ## /controls
 
-Every operation on the rig, by itself, in seven areas: mount, guiding, focus, camera, dew heater, calibration and system. Each area shows the true state first and its actions under it (`routes/controls/areas.tsx`). On a desktop all seven are on one page. A phone cannot fit them, so there `/controls` is the list of areas with one line of state each and `/controls/<area>` opens one, where the mount's nudge becomes a four-key pad; a desktop draws the whole page at either address. Whether the shut-down question is open is in the address (`?ask=shut-down`).
+Every operation on the rig, by itself, in seven areas: mount, guiding, focus, camera, dew heater, calibration and system. Each area shows the true state first and its actions under it (`routes/controls/areas.tsx`). On a desktop all seven are on one page. A phone cannot fit them, so there `/controls` is the list of areas with one line of state each and `/controls/<area>` opens one, where the mount's nudge becomes a four-key pad; a desktop draws the whole page at either address.
 
-Nothing asks "are you sure?" and nothing is disabled during a run. The one exception is `SHUT DOWN RIG PC`: it sits apart in the header, quieter than the rest, and asks once, because the PC's power button is outside.
+Nothing asks "are you sure?". Test frame and the calibration sets are disabled while a run is active, and Rehearse sweep and Sweep while something else blocks them.
 
 ## The look
 

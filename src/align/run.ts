@@ -12,6 +12,7 @@ import type { Entry } from '../../state/entry.ts'
 import { recordOf } from '../stream/json.ts'
 import { errorNow, polarError, poleOf, referenceFrom, type PolarError, type Reference, type Solve } from './polar.ts'
 import { operationObjects } from '../../state/entries.ts'
+import { makeChanges } from '../rig/changes.ts'
 
 const Request = Schema.Struct({ exposureSeconds: Schema.Finite.check(Schema.isGreaterThan(0)) })
 
@@ -67,27 +68,8 @@ export function makeAlign({ picture, sender, capture, publish, settings, now }: 
   let solves = new Map<number, Solve>()
   let reference: Reference | undefined
   const goto = makeGoto({ picture, sender, mount: settings.mount })
-  const listeners = new Set<() => void>()
+  const changes = makeChanges()
 
-  function until(check: () => boolean, signal: AbortSignal) {
-    return new Promise<boolean>(resolve => {
-      const done = (seen: boolean) => {
-        listeners.delete(recheck)
-        signal.removeEventListener('abort', aborted)
-        resolve(seen)
-      }
-      const recheck = () => {
-        if (check()) done(true)
-      }
-      const aborted = () => done(false)
-
-      if (signal.aborted) return resolve(false)
-      if (check()) return resolve(true)
-
-      listeners.add(recheck)
-      signal.addEventListener('abort', aborted)
-    })
-  }
 
   async function slewTo(hourAngle: number, signal: AbortSignal): Promise<string | undefined> {
     if (site === undefined) return 'the mount gives no site'
@@ -124,7 +106,7 @@ export function makeAlign({ picture, sender, capture, publish, settings, now }: 
 
       const between: Between = async (frame, signal) => {
         if (frame > 0) {
-          const measured = await until(() => view.run === run && solvedOf(frame) !== undefined, signal)
+          const measured = await changes.until(() => view.run === run && solvedOf(frame) !== undefined, undefined, signal)
 
           if (!measured) return undefined
 
@@ -139,7 +121,7 @@ export function makeAlign({ picture, sender, capture, publish, settings, now }: 
 
         if (problem !== undefined) {
           view = { ...view, problem }
-          await until(() => false, signal)
+          await changes.until(() => false, undefined, signal)
         }
 
         return undefined
@@ -207,7 +189,7 @@ export function makeAlign({ picture, sender, capture, publish, settings, now }: 
 
       goto.observe(entry)
 
-      for (const listener of [...listeners]) listener()
+      changes.announce()
     },
 
     view: (): AlignView => view,

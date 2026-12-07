@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { Page } from '../../components/Page.tsx'
 import { PageHeader } from '../../components/PageHeader.tsx'
 import styles from './LaunchStep.module.css'
-import { stepCount } from './stub.ts'
+
+const stepCount = 6
 
 interface LaunchStepProps {
   readonly step: number

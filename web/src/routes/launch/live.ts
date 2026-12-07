@@ -4,7 +4,7 @@ import type { FilterAnswer } from '../../../../state/commands.ts'
 import type { Value } from '../../../../state/entry.ts'
 import type { DeviceName } from '../../../../state/devices.ts'
 import type { RigState } from '../../../../state/rig.ts'
-import type { Change, Device } from './stub.ts'
+import type { Change, Device } from './devices.ts'
 
 const devices: ReadonlyArray<readonly [name: string, id: DeviceName]> = [
   ['Mount', 'mount'],

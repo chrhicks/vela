@@ -11,6 +11,7 @@ import type { Entry } from '../../state/entry.ts'
 import { recordOf } from '../stream/json.ts'
 import type { Pointing } from './pointing.ts'
 import { operationObjects } from '../../state/entries.ts'
+import { makeChanges } from '../rig/changes.ts'
 
 const Request = Schema.Struct({ id: Schema.String, exposureSeconds: Schema.Finite.check(Schema.isGreaterThan(0)) })
 
@@ -109,27 +110,8 @@ function passFrom(body: Readonly<Record<string, unknown>>): CentrePass | undefin
 export function makeCentre({ picture, pointing, capture, publish, settings, now }: CentreOptions) {
   const empty: CentreView = { run: undefined, startedAt: undefined, target: undefined, toleranceArcmin: settings.toleranceArcmin, passes: [], step: undefined, problem: undefined, ended: undefined }
   let view = empty
-  const listeners = new Set<() => void>()
+  const changes = makeChanges()
 
-  function until(check: () => boolean, signal: AbortSignal) {
-    return new Promise<boolean>(resolve => {
-      const done = (seen: boolean) => {
-        listeners.delete(recheck)
-        signal.removeEventListener('abort', aborted)
-        resolve(seen)
-      }
-      const recheck = () => {
-        if (check()) done(true)
-      }
-      const aborted = () => done(false)
-
-      if (signal.aborted) return resolve(false)
-      if (check()) return resolve(true)
-
-      listeners.add(recheck)
-      signal.addEventListener('abort', aborted)
-    })
-  }
 
   const stepTo = (what: CentreStep) => {
     view = { ...view, step: { what, since: now() } }
@@ -149,7 +131,7 @@ export function makeCentre({ picture, pointing, capture, publish, settings, now 
       return goto?.sentAt !== sentAt || goto === undefined || goto.phase === 'arrived' || goto.phase === 'failed' || goto.phase === 'stopped'
     }
 
-    if (!(await until(settled, signal))) return undefined
+    if (!(await changes.until(settled, undefined, signal))) return undefined
 
     const goto = pointing.view().goto
 
@@ -187,13 +169,13 @@ export function makeCentre({ picture, pointing, capture, publish, settings, now 
       const between: Between = async (frame, signal) => {
         const waitOn = async (problem: string) => {
           view = { ...view, problem, step: undefined }
-          await until(() => false, signal)
+          await changes.until(() => false, undefined, signal)
 
           return undefined
         }
 
         if (frame > 0) {
-          if (!(await until(() => view.run === run && passAt(frame) !== undefined, signal))) return undefined
+          if (!(await changes.until(() => view.run === run && passAt(frame) !== undefined, undefined, signal))) return undefined
 
           const pass = passAt(frame)!
 
@@ -268,7 +250,7 @@ export function makeCentre({ picture, pointing, capture, publish, settings, now 
         view = { ...view, step: undefined, ended: typeof body['reason'] === 'string' ? body['reason'] : 'ended' }
       }
 
-      for (const listener of [...listeners]) listener()
+      changes.announce()
     },
 
     view: (): CentreView => view,
