@@ -40,7 +40,7 @@ export interface CaptureSettings {
 }
 
 export interface CaptureOptions {
-  readonly picture: Pick<Picture, 'property' | 'rig'>
+  readonly picture: Pick<Picture, 'property' | 'rig' | 'heardAt'>
   readonly sender: Pick<Sender, 'send' | 'late'>
   readonly settings: CaptureSettings
   readonly runFile: RunFile
@@ -127,7 +127,7 @@ export function makeCapture({ picture, sender, settings, runFile, nextName, now,
 
   function refusalToStart(request: CaptureRequest, wanted: Wanted): string | undefined {
     if (active !== undefined && (!active.paused || held !== undefined)) return 'a capture is already running'
-    if (picture.rig() === undefined) return 'the stream shows no rig connection'
+    if (picture.heardAt() === undefined) return 'the stream holds nothing from the rig'
     if (read('CCD_EXPOSURE') === undefined) return `${settings.device} has no CCD_EXPOSURE on the stream`
 
     const upload = read('UPLOAD_MODE')

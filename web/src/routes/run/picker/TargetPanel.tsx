@@ -28,6 +28,7 @@ import { endsByWords, sizeOf, typeOf, unknown } from './words.ts'
 
 interface TargetPanelProps {
   readonly id: string
+  readonly placedAt: number | undefined
   readonly darkUntil: number | undefined
   readonly lastLight: RememberedAnswer['lastLight']
   readonly cameraAngleDegrees: number | null
@@ -86,7 +87,7 @@ const wholeNumber = (typed: string, fallback: number) => {
   return Number.isFinite(value) && value > 0 ? value : fallback
 }
 
-export function TargetPanel({ id, darkUntil, lastLight, cameraAngleDegrees, survey, detailSurvey, refreshed }: TargetPanelProps) {
+export function TargetPanel({ id, placedAt, darkUntil, lastLight, cameraAngleDegrees, survey, detailSurvey, refreshed }: TargetPanelProps) {
   const last = lastChoice(lastLight)
   const [framing, setFraming] = useState<Framing>('last')
   const [exposure, setExposure] = useState<ExposureChoice>(last.exposure)
@@ -97,7 +98,7 @@ export function TargetPanel({ id, darkUntil, lastLight, cameraAngleDegrees, surv
   const [filter, setFilter] = useState<FilterAnswer | undefined>(filterIn)
   const [coolerChoice, setCoolerChoice] = useState<CoolerSetting['state']>()
   const offeredCelsius = useLink().controls?.coolerCelsius
-  const answer = useAsked(() => targetFacts(id), id, refreshed)
+  const answer = useAsked(() => targetFacts(id, placedAt), `${id} ${placedAt ?? 'now'}`, refreshed)
   const now = serviceNow(useLink(), useLocalNow(tickMilliseconds))
   const shortlist = useShortlist()
   const navigate = useNavigate()

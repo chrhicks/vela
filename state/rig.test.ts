@@ -42,4 +42,11 @@ describe('advance', () => {
 
     expect(state.heardAt).toBe(5000)
   })
+
+  it('never moves the time last heard back for an entry stamped earlier than one already folded', () => {
+    const later = entry('wire', 5000, { dir: 'in', device: 'mount', type: 'set', property: 'EQUATORIAL_EOD_COORD', state: 'Ok', elements: { RA: 1, DEC: 2 } })
+    const earlier = entry('wire', 4300, { dir: 'in', device: 'mount', type: 'set', property: 'EQUATORIAL_EOD_COORD', state: 'Ok', elements: { RA: 1, DEC: 3 } })
+
+    expect(foldRig([later, earlier]).heardAt).toBe(5000)
+  })
 })

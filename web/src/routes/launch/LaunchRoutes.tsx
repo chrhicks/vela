@@ -4,6 +4,7 @@ import { AlignStep } from './AlignStep.tsx'
 import { BringUpStep } from './BringUpStep.tsx'
 import { FilterStep } from './FilterStep.tsx'
 import { FocusStep } from './FocusStep.tsx'
+import { NotFoundPage } from '../NotFoundPage.tsx'
 import { ReadyStep } from './ReadyStep.tsx'
 import { SetUpStep } from './SetUpStep.tsx'
 
@@ -17,6 +18,7 @@ export function LaunchRoutes() {
       <Route path="filter" element={<FilterStep />} />
       <Route path="focus" element={<FocusStep />} />
       <Route path="ready" element={<ReadyStep />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
 }

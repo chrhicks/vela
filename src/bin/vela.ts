@@ -586,7 +586,7 @@ const feedApp = FeedServer.pipe(
       Layer.succeed(Targets, {
         search: text => Effect.map(Clock.currentTimeMillis, at => placedTargets.search(text, at)),
         bestPlaced: asked => Effect.map(Clock.currentTimeMillis, at => placedTargets.bestPlaced(at, asked)),
-        facts: id => Effect.map(Clock.currentTimeMillis, at => placedTargets.facts(id, at)),
+        facts: (id, at) => (at === undefined ? Effect.map(Clock.currentTimeMillis, now => placedTargets.facts(id, now)) : Effect.sync(() => placedTargets.facts(id, at))),
         size: catalog.size,
       }),
       deviceCommandsFrom({ send: (command, signal) => sender.send(command, signal), ask: (request, signal) => sender.ask(request, signal), tell: (device, body) => sender.tell(device, body), deviceIds: settings.devices, answerSeconds: settings.capture.commandAnswerSeconds }),

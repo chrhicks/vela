@@ -162,7 +162,7 @@ export const refusalWords = (refusal: Refusal): RefusalWords =>
       'rehearsal-active': () => ({ happened: 'Sweep rehearsal going', toDo: 'Stop it first' }),
       'sweep-active': () => ({ happened: 'Horizon sweep going', toDo: 'Stop it first' }),
       'no-run': () => ({ happened: 'No run to pause' }),
-      'rig-silent': ({ seconds }) => ({ happened: 'Rig silent', toDo: `nothing heard for ${seconds} s` }),
+      'rig-silent': ({ seconds }) => ({ happened: 'Rig silent', toDo: seconds === undefined ? 'nothing heard from the rig yet' : `nothing heard for ${shortDuration(seconds)}` }),
       'move-failed': ({ device }) => ({ happened: `${deviceWords[device]} did not move`, toDo: 'Driver refused the move' }),
       'out-of-range': ({ value, min, max }) => ({ happened: `${value} out of range`, toDo: `${min} to ${max}` }),
       malformed: () => ({ happened: 'Not understood' }),
@@ -197,6 +197,8 @@ export function duration(seconds: number): string {
 
   return hours === 0 ? `${minutes} min` : `${hours} h ${String(minutes % 60).padStart(2, '0')}`
 }
+
+export const shortDuration = (seconds: number): string => (seconds < 60 ? `${Math.round(seconds)} s` : duration(seconds))
 
 export const flipWord = (time: Flip): string =>
   Match.valueTags(time, {
