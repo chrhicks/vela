@@ -59,7 +59,7 @@ export function fakeCamera(options: { exposures?: Exposure[]; settings?: Partial
   }
 
   const feed = (entry: Entry) => {
-    picture.apply(entry, Date.now())
+    picture.apply(entry)
     sender.answered(entry)
     capture.observe(entry)
   }

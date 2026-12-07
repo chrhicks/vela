@@ -604,7 +604,7 @@ const { feed, broker } = await runHandledPromise(
 )
 
 function observe(entry: Entry) {
-  picture.apply(entry, Date.now())
+  picture.apply(entry)
   sender.answered(entry)
   capture.observe(entry)
   pointing.observe(entry)

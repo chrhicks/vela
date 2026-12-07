@@ -40,10 +40,10 @@ describe('epoch of date', () => {
 function mountPicture(options: { site?: boolean; limit?: boolean } = {}) {
   const picture = makePicture()
 
-  picture.apply(connected(startedAt), startedAt)
+  picture.apply(connected(startedAt))
 
-  if (options.site !== false) picture.apply(wire(startedAt, 'def', 'mount', 'GEOGRAPHIC_COORD', { LAT: 33.45, LONG: phoenixLongitude, ELEV: 331 }, 'Ok'), startedAt)
-  if (options.limit !== false) picture.apply(wire(startedAt, 'def', 'mount', 'MERIDIAN_LIMIT', { LIMIT: 5 }, 'Ok'), startedAt)
+  if (options.site !== false) picture.apply(wire(startedAt, 'def', 'mount', 'GEOGRAPHIC_COORD', { LAT: 33.45, LONG: phoenixLongitude, ELEV: 331 }, 'Ok'))
+  if (options.limit !== false) picture.apply(wire(startedAt, 'def', 'mount', 'MERIDIAN_LIMIT', { LIMIT: 5 }, 'Ok'))
 
   return picture
 }

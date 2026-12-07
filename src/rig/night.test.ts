@@ -9,14 +9,14 @@ const t = (seconds: number) => startedAt + seconds * 1000
 const settings = { devices: { mount: 'mount', primary: 'primary', guide: 'guide', focuser: 'focuser', box: 'box' }, silenceMs: 10_000, focuserNudgeSteps: 100 }
 
 function define(picture: Picture, at: number, device: string, property: string, elements: Readonly<Record<string, number | boolean | string>>, state = 'Ok') {
-  picture.apply(wire(at, 'def', device, property, elements, state), at)
+  picture.apply(wire(at, 'def', device, property, elements, state))
 }
 
 function rigWithAll(): Picture {
   const picture = makePicture()
 
-  picture.apply(connected(t(0)), t(0))
-  picture.apply(indiserver(t(0), 'connected'), t(0))
+  picture.apply(connected(t(0)))
+  picture.apply(indiserver(t(0), 'connected'))
 
   for (const device of ['mount', 'primary', 'guide', 'focuser', 'box']) define(picture, t(1), device, 'CONNECTION', { CONNECT: true, DISCONNECT: false })
 
@@ -39,9 +39,9 @@ function rigWithAll(): Picture {
   define(picture, t(1), 'box', 'DEW_CHANNELS', { DEW_CHANNEL_1: true, DEW_CHANNEL_2: false })
   define(picture, t(1), 'box', 'DEW_DUTY_CYCLES', { DEW_CHANNEL_1: 40, DEW_CHANNEL_2: 0 })
   define(picture, t(1), 'box', 'DEW_LABELS', { DEW_CHANNEL_1: 'Dew A', DEW_CHANNEL_2: 'Dew B' })
-  picture.apply(wire(t(2), 'new', 'primary', 'CCD_TEMPERATURE', { CCD_TEMPERATURE_VALUE: -10 }), t(2))
-  picture.apply(phd2Link(t(2), 'connected'), t(2))
-  picture.apply(phd2(t(3), { Event: 'AppState', State: 'Guiding' }), t(3))
+  picture.apply(wire(t(2), 'new', 'primary', 'CCD_TEMPERATURE', { CCD_TEMPERATURE_VALUE: -10 }))
+  picture.apply(phd2Link(t(2), 'connected'))
+  picture.apply(phd2(t(3), { Event: 'AppState', State: 'Guiding' }))
   picture.caughtUp()
 
   return picture
@@ -86,10 +86,10 @@ describe('night', () => {
   it('shows an exposure under way with its time left, a slew, and a focuser move', () => {
     const picture = rigWithAll()
 
-    picture.apply(wire(t(6), 'set', 'primary', 'CCD_EXPOSURE', { CCD_EXPOSURE_VALUE: 41.26 }, 'Busy'), t(6))
-    picture.apply(wire(t(6), 'set', 'mount', 'EQUATORIAL_EOD_COORD', { RA: 5.6 }, 'Busy'), t(6))
-    picture.apply(wire(t(6), 'set', 'focuser', 'ABS_FOCUS_POSITION', { FOCUS_ABSOLUTE_POSITION: 21500 }, 'Busy'), t(6))
-    picture.apply(wire(t(6), 'set', 'guide', 'CCD_EXPOSURE', { CCD_EXPOSURE_VALUE: 1.5 }, 'Busy'), t(6))
+    picture.apply(wire(t(6), 'set', 'primary', 'CCD_EXPOSURE', { CCD_EXPOSURE_VALUE: 41.26 }, 'Busy'))
+    picture.apply(wire(t(6), 'set', 'mount', 'EQUATORIAL_EOD_COORD', { RA: 5.6 }, 'Busy'))
+    picture.apply(wire(t(6), 'set', 'focuser', 'ABS_FOCUS_POSITION', { FOCUS_ABSOLUTE_POSITION: 21500 }, 'Busy'))
+    picture.apply(wire(t(6), 'set', 'guide', 'CCD_EXPOSURE', { CCD_EXPOSURE_VALUE: 1.5 }, 'Busy'))
 
     const night = makeNight(picture, settings, t(7))
 
@@ -102,8 +102,8 @@ describe('night', () => {
   it('shows parked, and that the sensor reading has a time of last change', () => {
     const picture = rigWithAll()
 
-    picture.apply(wire(t(8), 'set', 'mount', 'TELESCOPE_PARK', { PARK: true, UNPARK: false }, 'Ok'), t(8))
-    picture.apply(wire(t(8), 'set', 'primary', 'CCD_TEMPERATURE', { CCD_TEMPERATURE_VALUE: -9.9 }, 'Ok'), t(8))
+    picture.apply(wire(t(8), 'set', 'mount', 'TELESCOPE_PARK', { PARK: true, UNPARK: false }, 'Ok'))
+    picture.apply(wire(t(8), 'set', 'primary', 'CCD_TEMPERATURE', { CCD_TEMPERATURE_VALUE: -9.9 }, 'Ok'))
 
     const night = makeNight(picture, settings, t(9))
 
@@ -114,8 +114,8 @@ describe('night', () => {
   it('marks everything unknown that the rig has not confirmed since its latest connection', () => {
     const picture = rigWithAll()
 
-    picture.apply(connected(t(20), 2, 'run-b'), t(20))
-    picture.apply(wire(t(21), 'def', 'mount', 'TELESCOPE_TRACK_STATE', { TRACK_ON: false, TRACK_OFF: true }, 'Ok'), t(21))
+    picture.apply(connected(t(20), 2, 'run-b'))
+    picture.apply(wire(t(21), 'def', 'mount', 'TELESCOPE_TRACK_STATE', { TRACK_ON: false, TRACK_OFF: true }, 'Ok'))
 
     const night = makeNight(picture, settings, t(22))
     const mount = deviceOf(night, 'mount')
@@ -138,6 +138,20 @@ describe('night', () => {
     expect(night.devices.flatMap(device => device.fields).every(field => field.status !== 'current')).toBe(true)
   })
 
+  it('counts silence from the last rig entry in the stream, not from when it was replayed', () => {
+    const now = Date.now()
+    const picture = makePicture()
+
+    picture.apply(connected(now - 3_600_000))
+    picture.apply(wire(now - 3_000_000, 'set', 'primary', 'CCD_TEMPERATURE', { CCD_TEMPERATURE_VALUE: -10 }, 'Ok'))
+    picture.caughtUp()
+
+    const night = makeNight(picture, settings, now)
+
+    expect(night.phase).toBe('silent')
+    expect(night.rig.silentSeconds).toBe(3000)
+  })
+
   it('is not stale just under the setting', () => {
     expect(makeNight(rigWithAll(), settings, t(3) + 10_000).phase).toBe('live')
   })
@@ -145,7 +159,7 @@ describe('night', () => {
   it('shows a disconnected device stale and says so', () => {
     const picture = rigWithAll()
 
-    picture.apply(wire(t(6), 'set', 'focuser', 'CONNECTION', { CONNECT: false, DISCONNECT: true }, 'Ok'), t(6))
+    picture.apply(wire(t(6), 'set', 'focuser', 'CONNECTION', { CONNECT: false, DISCONNECT: true }, 'Ok'))
 
     const focuser = deviceOf(makeNight(picture, settings, t(7)), 'focuser')
 
@@ -156,7 +170,7 @@ describe('night', () => {
   it('shows stale values and an unknown picture when the rig lost indiserver', () => {
     const picture = rigWithAll()
 
-    picture.apply(indiserver(t(6), 'closed'), t(6))
+    picture.apply(indiserver(t(6), 'closed'))
 
     const night = makeNight(picture, settings, t(7))
 
@@ -180,7 +194,7 @@ describe('night', () => {
   it('shows how long ago PHD2 made its last guide step', () => {
     const picture = rigWithAll()
 
-    picture.apply(phd2(t(10), { Event: 'GuideStep', Frame: 7 }), t(10))
+    picture.apply(phd2(t(10), { Event: 'GuideStep', Frame: 7 }))
 
     const field = deviceOf(makeNight(picture, settings, t(15)), 'phd2').fields[1]
 
@@ -199,7 +213,7 @@ describe('night', () => {
   it('marks PHD2 not reachable when its link is down', () => {
     const picture = rigWithAll()
 
-    picture.apply(phd2Link(t(6), 'failed'), t(6))
+    picture.apply(phd2Link(t(6), 'failed'))
 
     expect(deviceOf(makeNight(picture, settings, t(7)), 'phd2').connection.text).toBe('not reachable')
   })
@@ -211,7 +225,7 @@ describe('night', () => {
     function limitWith(hourAngleHours: number) {
       const picture = rigWithAll()
 
-      picture.apply(wire(t(29), 'set', 'mount', 'EQUATORIAL_EOD_COORD', { RA: (((localSiderealHours - hourAngleHours) % 24) + 24) % 24 }), t(29))
+      picture.apply(wire(t(29), 'set', 'mount', 'EQUATORIAL_EOD_COORD', { RA: (((localSiderealHours - hourAngleHours) % 24) + 24) % 24 }))
 
       return texts(deviceOf(makeNight(picture, settings, at), 'mount'))['Meridian limit']
     }
@@ -231,15 +245,15 @@ describe('night', () => {
     it('has no limit once the scope is on the east side, as after a flip, and counts down again on the west side', () => {
       const picture = rigWithAll()
 
-      picture.apply(wire(t(29), 'set', 'mount', 'EQUATORIAL_EOD_COORD', { RA: (((localSiderealHours - 1) % 24) + 24) % 24 }), t(29))
-      picture.apply(wire(t(29), 'set', 'mount', 'TELESCOPE_PIER_SIDE', { PIER_WEST: false, PIER_EAST: true }), t(29))
+      picture.apply(wire(t(29), 'set', 'mount', 'EQUATORIAL_EOD_COORD', { RA: (((localSiderealHours - 1) % 24) + 24) % 24 }))
+      picture.apply(wire(t(29), 'set', 'mount', 'TELESCOPE_PIER_SIDE', { PIER_WEST: false, PIER_EAST: true }))
 
       const flipped = makeNight(picture, settings, at)
 
       expect(texts(deviceOf(flipped, 'mount'))['Meridian limit']).toBe('none on the east side')
       expect(flipped.sky?.meridianLimitAt).toBeUndefined()
 
-      picture.apply(wire(t(29), 'set', 'mount', 'TELESCOPE_PIER_SIDE', { PIER_WEST: true, PIER_EAST: false }), t(29))
+      picture.apply(wire(t(29), 'set', 'mount', 'TELESCOPE_PIER_SIDE', { PIER_WEST: true, PIER_EAST: false }))
 
       expect(texts(deviceOf(makeNight(picture, settings, at), 'mount'))['Meridian limit']).toBe('reached, 40 min past')
     })
@@ -247,7 +261,7 @@ describe('night', () => {
     it('says so when the mount is not tracking', () => {
       const picture = rigWithAll()
 
-      picture.apply(wire(t(29), 'set', 'mount', 'TELESCOPE_TRACK_STATE', { TRACK_ON: false, TRACK_OFF: true }), t(29))
+      picture.apply(wire(t(29), 'set', 'mount', 'TELESCOPE_TRACK_STATE', { TRACK_ON: false, TRACK_OFF: true }))
 
       expect(texts(deviceOf(makeNight(picture, settings, at), 'mount'))['Meridian limit']).toBe('not tracking')
     })
@@ -255,7 +269,7 @@ describe('night', () => {
     it('is unknown without the site longitude', () => {
       const picture = makePicture()
 
-      picture.apply(connected(t(0)), t(0))
+      picture.apply(connected(t(0)))
       define(picture, t(1), 'mount', 'EQUATORIAL_EOD_COORD', { RA: 5.5, DEC: 0 })
       define(picture, t(1), 'mount', 'TELESCOPE_TRACK_STATE', { TRACK_ON: true, TRACK_OFF: false })
       define(picture, t(1), 'mount', 'MERIDIAN_LIMIT', { LIMIT: 5 })
