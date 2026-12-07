@@ -28,11 +28,11 @@ const idleCapture: PageOptions['capture'] = { view: () => idleView, start: () =>
 async function serve(refreshMs = 20, frames: Partial<Pick<PageOptions, 'frames' | 'preview' | 'frame' | 'activity' | 'capture' | 'prepare' | 'pointing' | 'runs'>> = {}) {
   const picture = makePicture()
 
-  picture.apply(connected(startedAt), Date.now())
-  picture.apply(wire(startedAt + 1, 'def', 'focuser', 'ABS_FOCUS_POSITION', { FOCUS_ABSOLUTE_POSITION: 1200 }, 'Ok'), Date.now())
+  picture.apply(connected(startedAt))
+  picture.apply(wire(startedAt + 1, 'def', 'focuser', 'ABS_FOCUS_POSITION', { FOCUS_ABSOLUTE_POSITION: 1200 }, 'Ok'))
   picture.caughtUp()
 
-  const { server } = makePage({ night: () => makeNight(picture, settings, Date.now()), focus: () => ({ now: undefined, focused: undefined }), refreshMs, frames: async () => ({ night: '2026-11-07', frames: [] }), preview: async () => undefined, frame: async () => undefined, activity: () => ({ night: '2026-11-07', items: [], viewer: undefined }), capture: idleCapture, prepare: idlePrepare, pointing: idlePointing, runs: {}, copies: { left: () => [], again: () => {} }, ...frames })
+  const { server } = makePage({ night: () => makeNight(picture, settings, startedAt + 2000), focus: () => ({ now: undefined, focused: undefined }), refreshMs, frames: async () => ({ night: '2026-11-07', frames: [] }), preview: async () => undefined, frame: async () => undefined, activity: () => ({ night: '2026-11-07', items: [], viewer: undefined }), capture: idleCapture, prepare: idlePrepare, pointing: idlePointing, runs: {}, copies: { left: () => [], again: () => {} }, ...frames })
 
   open.push(server)
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))

@@ -153,13 +153,13 @@ export function makePicture() {
   }
 
   return {
-    apply(entry: Entry, receivedAt: number) {
+    apply(entry: Entry) {
       if (entry.kind.startsWith('client.')) applyClient(entry)
       else if (entry.kind === 'wire') applyWire(entry)
       else if (entry.kind.startsWith('phd2.')) applyPhd2(entry)
       else return
 
-      heardAt = receivedAt
+      heardAt = entry.at
     },
 
     caughtUp() {

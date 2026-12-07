@@ -11,9 +11,9 @@ const t = (seconds: number) => startedAt + seconds * 1000
 
 function mountRig(options: { parked?: boolean; connected?: boolean; site?: boolean } = {}) {
   const picture = makePicture()
-  const define = (property: string, elements: Readonly<Record<string, number | boolean | string>>, state = 'Ok') => picture.apply(wire(t(1), 'def', 'mount', property, elements, state), t(1))
+  const define = (property: string, elements: Readonly<Record<string, number | boolean | string>>, state = 'Ok') => picture.apply(wire(t(1), 'def', 'mount', property, elements, state))
 
-  picture.apply(connected(t(0)), t(0))
+  picture.apply(connected(t(0)))
   define('CONNECTION', { CONNECT: options.connected ?? true, DISCONNECT: !(options.connected ?? true) })
   define('ON_COORD_SET', { TRACK: false, SLEW: true, SYNC: false })
   define('EQUATORIAL_EOD_COORD', { RA: 6, DEC: 10 }, 'Ok')

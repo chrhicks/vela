@@ -12,16 +12,16 @@ function rig(options: { limits?: boolean; position?: number } = {}) {
   const at = startedAt + 1
   const position = options.position ?? 21450
 
-  picture.apply(connected(startedAt), at)
-  picture.apply(wire(at, 'def', 'focuser', 'ABS_FOCUS_POSITION', { FOCUS_ABSOLUTE_POSITION: position }, 'Ok', 'in', options.limits === false ? {} : { FOCUS_ABSOLUTE_POSITION: { min: 0, max: 60000 } }), at)
-  picture.apply(wire(at, 'def', 'focuser', 'REL_FOCUS_POSITION', { FOCUS_RELATIVE_POSITION: 0 }, 'Ok', 'in', options.limits === false ? {} : { FOCUS_RELATIVE_POSITION: { min: 0, max: 300000 } }), at)
-  picture.apply(wire(at, 'def', 'focuser', 'FOCUS_MOTION', { FOCUS_INWARD: true, FOCUS_OUTWARD: false }, 'Ok'), at)
-  picture.apply(wire(at, 'def', 'box', 'DEW_CHANNELS', { DEW_CHANNEL_1: true, DEW_CHANNEL_2: false }, 'Idle'), at)
-  picture.apply(wire(at, 'def', 'box', 'DEW_DUTY_CYCLES', { DEW_CHANNEL_1: 0, DEW_CHANNEL_2: 40 }, 'Idle', 'in', { DEW_CHANNEL_1: { min: 0, max: 100 }, DEW_CHANNEL_2: { min: 0, max: 100 } }), at)
-  picture.apply(wire(at, 'def', 'box', 'DEW_LABELS', { DEW_CHANNEL_1: 'Dew A', DEW_CHANNEL_2: 'Dew B' }, 'Idle'), at)
-  picture.apply(wire(at, 'def', 'box', 'AUTO_DEW_CONTROL', { DEW_CHANNEL_1: false }, 'Idle'), at)
-  picture.apply(wire(at, 'def', 'primary', 'CCD_TEMPERATURE', { CCD_TEMPERATURE_VALUE: 21.5 }, 'Ok', 'in', { CCD_TEMPERATURE_VALUE: { min: -50, max: 50 } }), at)
-  picture.apply(wire(at, 'def', 'primary', 'CCD_COOLER', { COOLER_ON: false, COOLER_OFF: true }, 'Ok'), at)
+  picture.apply(connected(startedAt))
+  picture.apply(wire(at, 'def', 'focuser', 'ABS_FOCUS_POSITION', { FOCUS_ABSOLUTE_POSITION: position }, 'Ok', 'in', options.limits === false ? {} : { FOCUS_ABSOLUTE_POSITION: { min: 0, max: 60000 } }))
+  picture.apply(wire(at, 'def', 'focuser', 'REL_FOCUS_POSITION', { FOCUS_RELATIVE_POSITION: 0 }, 'Ok', 'in', options.limits === false ? {} : { FOCUS_RELATIVE_POSITION: { min: 0, max: 300000 } }))
+  picture.apply(wire(at, 'def', 'focuser', 'FOCUS_MOTION', { FOCUS_INWARD: true, FOCUS_OUTWARD: false }, 'Ok'))
+  picture.apply(wire(at, 'def', 'box', 'DEW_CHANNELS', { DEW_CHANNEL_1: true, DEW_CHANNEL_2: false }, 'Idle'))
+  picture.apply(wire(at, 'def', 'box', 'DEW_DUTY_CYCLES', { DEW_CHANNEL_1: 0, DEW_CHANNEL_2: 40 }, 'Idle', 'in', { DEW_CHANNEL_1: { min: 0, max: 100 }, DEW_CHANNEL_2: { min: 0, max: 100 } }))
+  picture.apply(wire(at, 'def', 'box', 'DEW_LABELS', { DEW_CHANNEL_1: 'Dew A', DEW_CHANNEL_2: 'Dew B' }, 'Idle'))
+  picture.apply(wire(at, 'def', 'box', 'AUTO_DEW_CONTROL', { DEW_CHANNEL_1: false }, 'Idle'))
+  picture.apply(wire(at, 'def', 'primary', 'CCD_TEMPERATURE', { CCD_TEMPERATURE_VALUE: 21.5 }, 'Ok', 'in', { CCD_TEMPERATURE_VALUE: { min: -50, max: 50 } }))
+  picture.apply(wire(at, 'def', 'primary', 'CCD_COOLER', { COOLER_ON: false, COOLER_OFF: true }, 'Ok'))
 
   return picture
 }
@@ -206,7 +206,7 @@ describe('the view', () => {
   it('says the focuser is moving while its position is Busy', () => {
     const picture = rig()
 
-    picture.apply(wire(startedAt + 2, 'set', 'focuser', 'ABS_FOCUS_POSITION', { FOCUS_ABSOLUTE_POSITION: 21500 }, 'Busy'), startedAt + 2)
+    picture.apply(wire(startedAt + 2, 'set', 'focuser', 'ABS_FOCUS_POSITION', { FOCUS_ABSOLUTE_POSITION: 21500 }, 'Busy'))
 
     expect(makePrepareView(picture, settings).focuser).toMatchObject({ position: 21500, moving: true, min: 0, max: 60000 })
   })

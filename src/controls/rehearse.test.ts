@@ -257,7 +257,7 @@ describe('Rehearse sweep with the shared goto', () => {
     let routine: Fiber.Fiber<void> | undefined
     const gotoOf = { holder: undefined as ReturnType<typeof makeGoto> | undefined }
 
-    picture.apply(streamWire((at += 1), 'def', 'mount', 'ON_COORD_SET', { SLEW: true, TRACK: false, SYNC: false }, 'Ok'), at)
+    picture.apply(streamWire((at += 1), 'def', 'mount', 'ON_COORD_SET', { SLEW: true, TRACK: false, SYNC: false }, 'Ok'))
 
     gotoOf.holder = makeGoto({
       picture,

@@ -11,7 +11,7 @@ function mountWith(onCoordSet: Record<string, boolean> | undefined, refuse: Read
   const sent: Command[] = []
   let at = startedAt
 
-  if (onCoordSet !== undefined) picture.apply(wire((at += 1), 'def', 'primary', 'ON_COORD_SET', onCoordSet, 'Ok'), at)
+  if (onCoordSet !== undefined) picture.apply(wire((at += 1), 'def', 'primary', 'ON_COORD_SET', onCoordSet, 'Ok'))
 
   const holder = { goto: undefined as ReturnType<typeof makeGoto> | undefined }
   const answer = (state: string) => holder.goto?.observe(wire((at += 1), 'set', 'primary', 'EQUATORIAL_EOD_COORD', { RA: target.raHours, DEC: target.decDegrees }, state))
