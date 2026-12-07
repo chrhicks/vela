@@ -4,7 +4,7 @@ import { useRigProgramUp } from '../../rig/use-rig-program-up.ts'
 import { DeviceList } from './DeviceList.tsx'
 import { LaunchStep } from './LaunchStep.tsx'
 import { liveBringUp } from './live.ts'
-import type { Device } from './stub.ts'
+import type { Device } from './devices.ts'
 
 const isReady = (device: Device) => device.state === 'set' || device.state === 'up'
 

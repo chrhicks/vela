@@ -3,6 +3,7 @@ import type { Picture } from '../rig/picture.ts'
 import type { EquatorialOfDate } from '../sky/horizontal.ts'
 import type { Entry } from '../../state/entry.ts'
 import { readWireBody } from '../stream/json.ts'
+import { makeChanges } from '../rig/changes.ts'
 
 export interface GotoOptions {
   readonly picture: Pick<Picture, 'property'>
@@ -18,27 +19,8 @@ type Phase = 'sent' | 'moving' | 'arrived' | 'alert'
 
 export function makeGoto({ picture, sender, mount }: GotoOptions) {
   let slew: { phase: Phase } | undefined
-  const listeners = new Set<() => void>()
+  const changes = makeChanges()
 
-  function until(check: () => boolean, signal: AbortSignal) {
-    return new Promise<boolean>(resolve => {
-      const done = (seen: boolean) => {
-        listeners.delete(recheck)
-        signal.removeEventListener('abort', aborted)
-        resolve(seen)
-      }
-      const recheck = () => {
-        if (check()) done(true)
-      }
-      const aborted = () => done(false)
-
-      if (signal.aborted) return resolve(false)
-      if (check()) return resolve(true)
-
-      listeners.add(recheck)
-      signal.addEventListener('abort', aborted)
-    })
-  }
 
   return {
     async to(target: EquatorialOfDate, signal: AbortSignal): Promise<GotoResult> {
@@ -58,7 +40,7 @@ export function makeGoto({ picture, sender, mount }: GotoOptions) {
 
       if (sent.result !== 'written') return { ok: false, refusal: 'coordinates', reason: sent.reason }
 
-      const settled = await until(() => current.phase === 'arrived' || current.phase === 'alert', signal)
+      const settled = await changes.until(() => current.phase === 'arrived' || current.phase === 'alert', undefined, signal)
 
       if (current.phase === 'alert') return { ok: false, refusal: 'alert', reason: 'the mount answered with an alert' }
 
@@ -76,7 +58,7 @@ export function makeGoto({ picture, sender, mount }: GotoOptions) {
         }
       }
 
-      for (const listener of [...listeners]) listener()
+      changes.announce()
     },
   }
 }

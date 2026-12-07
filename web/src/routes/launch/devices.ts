@@ -1,5 +1,3 @@
-export const stepCount = 6
-
 export type DeviceState = 'waiting' | 'setting' | 'set' | 'up'
 
 export interface Change {

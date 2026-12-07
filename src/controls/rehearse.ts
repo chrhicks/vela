@@ -7,7 +7,7 @@ import { raForHourAngle } from '../align/run.ts'
 import { CommandRefused } from '../feed/commands.ts'
 import { Feed } from '../feed/feed.ts'
 import type { Goto, GotoResult } from '../pointing/goto.ts'
-import type { Site } from '../pointing/target.ts'
+import { siteAt, type Site } from '../pointing/target.ts'
 import type { EquatorialOfDate } from '../sky/horizontal.ts'
 import { poseOfAxes, rehearsalRoute, type Move } from '../sweep/path.ts'
 import type { SweepSettings } from '../sweep/settings.ts'
@@ -41,7 +41,7 @@ export const hourAngleOfRa = (raHours: number, site: Site, at: number) => wrapHo
 export const siteReported = (rig: RigState): Site | undefined => {
   const values = rig.devices.mount.GEOGRAPHIC_COORD?.values
 
-  return values === undefined ? undefined : { latitudeDegrees: values.LAT, longitudeDegrees: values.LONG > 180 ? values.LONG - 360 : values.LONG, elevationMeters: values.ELEV }
+  return values === undefined ? undefined : siteAt(values.LAT, values.LONG, values.ELEV)
 }
 
 export const pierSideOf = (rig: RigState): PierSide | undefined => {

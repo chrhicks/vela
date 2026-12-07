@@ -7,8 +7,8 @@ export function makeChanges() {
     },
 
     until(check: () => boolean, timeoutMs: number | undefined, signal: AbortSignal): Promise<boolean> {
-      if (check()) return Promise.resolve(true)
       if (signal.aborted) return Promise.resolve(false)
+      if (check()) return Promise.resolve(true)
 
       return new Promise(resolve => {
         const finish = (seen: boolean) => {

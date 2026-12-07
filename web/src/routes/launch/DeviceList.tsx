@@ -1,5 +1,5 @@
 import styles from './DeviceList.module.css'
-import type { Device } from './stub.ts'
+import type { Device } from './devices.ts'
 
 interface DeviceListProps {
   readonly devices: ReadonlyArray<Device>

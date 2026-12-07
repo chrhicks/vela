@@ -7,6 +7,7 @@ import type { Picture } from '../rig/picture.ts'
 import type { Entry } from '../../state/entry.ts'
 import { recordOf } from '../stream/json.ts'
 import { operationObjects } from '../../state/entries.ts'
+import { makeChanges } from '../rig/changes.ts'
 
 const positive = Schema.Int.check(Schema.isGreaterThan(0))
 
@@ -82,42 +83,23 @@ const empty: AutofocusView = { run: undefined, startedAt: undefined, positions: 
 
 export function makeAutofocus({ picture, sender, capture, publish, settings }: AutofocusOptions) {
   let view = empty
-  const listeners = new Set<() => void>()
+  const changes = makeChanges()
 
   const changed = () => {
-    for (const listener of [...listeners]) listener()
+    changes.announce()
   }
 
-  function until(check: () => boolean, signal: AbortSignal) {
-    return new Promise<boolean>(resolve => {
-      const done = (seen: boolean) => {
-        listeners.delete(recheck)
-        signal.removeEventListener('abort', aborted)
-        resolve(seen)
-      }
-      const recheck = () => {
-        if (check()) done(true)
-      }
-      const aborted = () => done(false)
-
-      if (signal.aborted) return resolve(false)
-      if (check()) return resolve(true)
-
-      listeners.add(recheck)
-      signal.addEventListener('abort', aborted)
-    })
-  }
 
   async function move(position: number, signal: AbortSignal): Promise<string | undefined> {
     const outcome = await sender.send({ device: settings.focuser, property: 'ABS_FOCUS_POSITION', values: { FOCUS_ABSOLUTE_POSITION: position } }, signal)
 
     if (outcome.result !== 'written') return `focuser move to ${position}: ${outcome.reason}`
 
-    await until(() => {
+    await changes.until(() => {
       const absolute = picture.property(settings.focuser, 'ABS_FOCUS_POSITION')
 
       return absolute?.state === 'Ok' && absolute.values['FOCUS_ABSOLUTE_POSITION'] === position
-    }, signal)
+    }, undefined, signal)
 
     return undefined
   }
@@ -154,7 +136,7 @@ export function makeAutofocus({ picture, sender, capture, publish, settings }: A
 
           view = { ...view, problem }
           changed()
-          await until(() => false, signal)
+          await changes.until(() => false, undefined, signal)
 
           return undefined
         }
@@ -162,7 +144,7 @@ export function makeAutofocus({ picture, sender, capture, publish, settings }: A
         if (frame === 0) return waitOn((await move(top + request.step, signal)) ?? (await move(top, signal)))
         if (frame < positions.length) return waitOn(await move(positions[frame]!, signal))
 
-        const measured = await until(() => view.run === run && view.samples.length >= positions.length, signal)
+        const measured = await changes.until(() => view.run === run && view.samples.length >= positions.length, undefined, signal)
 
         if (!measured) return undefined
 
