@@ -16,7 +16,7 @@ import { useAsked } from '../../../rig/use-asked.ts'
 import styles from './ReadyView.module.css'
 import { TargetList } from './TargetList.tsx'
 import { TargetPanel } from './TargetPanel.tsx'
-import { moonWords } from './words.ts'
+import { listPlacedAt, moonWords } from './words.ts'
 
 const refreshMilliseconds = 60_000
 
@@ -44,6 +44,7 @@ export function ReadyView() {
   const tonight = sky?.status === 'read' ? sky.sky : null
   const remembered = recalled?.status === 'recalled' ? recalled.remembered : undefined
   const shown = search.get('target') ?? targets[0]?.id
+  const placedAt = listPlacedAt(text, tonight, now)
 
   const facts = [
     ...(focus?.status === 'ended' ? [`Rig set ${clockTime(focus.endedAt)}`] : []),
@@ -60,7 +61,7 @@ export function ReadyView() {
       <div className={styles.picker} data-opened={search.has('target')}>
         <div className={styles.browse}>
           <div className={styles.find}>
-            <Caption>{text !== '' ? 'Matches' : tonight?.dark != null && now < tonight.dark.from ? `${listedWords[order]} at ${clockTime(tonight.dark.from)}` : `${listedWords[order]} now`}</Caption>
+            <Caption>{text !== '' ? 'Matches' : placedAt === undefined ? `${listedWords[order]} now` : `${listedWords[order]} at ${clockTime(placedAt)}`}</Caption>
 
             <div className={styles.search}>
               <Field name="Search" kind="search" value={typed} onChange={setTyped} />
@@ -98,12 +99,12 @@ export function ReadyView() {
             <Statement size="instruction">{text === '' ? 'Nothing listed yet: the mount has not reported the site' : 'No target by that name'}</Statement>
           ) : null}
 
-          <TargetList targets={targets} chosen={shown} />
+          <TargetList targets={targets} chosen={shown} placedAt={placedAt} />
         </div>
 
         {shown === undefined || recalled === undefined ? null : (
           <div className={styles.chosen}>
-            <TargetPanel key={shown} id={shown} darkUntil={tonight?.dark?.until} lastLight={remembered?.lastLight ?? null} cameraAngleDegrees={remembered?.cameraAngleDegrees ?? null} survey={survey ?? null} detailSurvey={detailSurvey ?? null} refreshed={minute} />
+            <TargetPanel key={shown} id={shown} placedAt={placedAt} darkUntil={tonight?.dark?.until} lastLight={remembered?.lastLight ?? null} cameraAngleDegrees={remembered?.cameraAngleDegrees ?? null} survey={survey ?? null} detailSurvey={detailSurvey ?? null} refreshed={minute} />
           </div>
         )}
       </div>

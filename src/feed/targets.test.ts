@@ -10,7 +10,7 @@ const placement: Placement = { altitudeDegrees: 71.2, lineDegrees: 30, lineSourc
 async function get(address: string) {
   const asked: Array<string | BestPlacedAsked> = []
   const facts: TargetFacts = { ...testCatalog.search('m 42', 1)[0]!, placement, dualBandHint: true, raDegrees: 83.82, decDegrees: -5.39, otherNames: ['NGC 1976'], sizeArcminutes: { long: 90, short: 60 }, lastCentre: null, lastCooler: null }
-  const targets = { size: testCatalog.size, facts: (id: string) => Effect.succeed(id === 'orion' ? facts : undefined), bestPlaced: (wanted: BestPlacedAsked) => Effect.sync(() => (asked.push(wanted), [{ ...testCatalog.search('m 42', 1)[0]!, placement, dualBandHint: true, sizeArcminutes: { long: 90, short: null } }])), search: (text: string) => Effect.sync(() => (asked.push(text), testCatalog.search(text, 2).map(found => ({ ...found, placement: found.id === 'andromeda' ? placement : null, dualBandHint: false, sizeArcminutes: null })))) }
+  const targets = { size: testCatalog.size, facts: (id: string, at: number | undefined) => Effect.sync(() => (asked.push(at === undefined ? `facts ${id}` : `facts ${id} at ${at}`), id === 'orion' ? facts : undefined)), bestPlaced: (wanted: BestPlacedAsked) => Effect.sync(() => (asked.push(wanted), [{ ...testCatalog.search('m 42', 1)[0]!, placement, dualBandHint: true, sizeArcminutes: { long: 90, short: null } }])), search: (text: string) => Effect.sync(() => (asked.push(text), testCatalog.search(text, 2).map(found => ({ ...found, placement: found.id === 'andromeda' ? placement : null, dualBandHint: false, sizeArcminutes: null })))) }
   const { handler, dispose } = HttpRouter.toWebHandler(Layer.mergeAll(BestPlacedRoute, CatalogRoute, TargetRoute, TargetsRoute), { disableLogger: true })
   const response = await handler(new Request(`http://localhost${address}`), Context.make(Targets, targets))
   const body = await response.json()
@@ -47,7 +47,12 @@ describe('GET /targets', () => {
   })
 
   it('answers with the facts of one target', async () => {
-    expect(await get('/target?id=orion')).toMatchObject({ status: 200, body: { id: 'orion', name: 'M 42', otherNames: ['NGC 1976'], sizeArcminutes: { long: 90, short: 60 }, dualBandHint: true, placement } })
+    expect(await get('/target?id=orion')).toMatchObject({ status: 200, body: { id: 'orion', name: 'M 42', otherNames: ['NGC 1976'], sizeArcminutes: { long: 90, short: 60 }, dualBandHint: true, placement }, asked: ['facts orion'] })
+  })
+
+  it('places the target at the time asked, and refuses a time it cannot read', async () => {
+    expect(await get('/target?id=orion&at=2026-11-08T01:08:00.000Z')).toMatchObject({ status: 200, asked: [`facts orion at ${Date.UTC(2026, 10, 8, 1, 8)}`] })
+    expect(await get('/target?id=orion&at=dusk')).toMatchObject({ status: 400, body: { code: 'malformed' } })
   })
 
   it('refuses a target that is not in the catalog, and a request with no id', async () => {
