@@ -49,6 +49,9 @@ export const withCaughtUp =
     return caughtAtStart ? Stream.concat(Stream.succeed<Followed>({ _tag: 'CaughtUp' }), followed) : followed
   }
 
+export const replayFrom = (start: number | undefined) =>
+  start === undefined ? { deliver_policy: DeliverPolicy.All } : { deliver_policy: DeliverPolicy.StartSequence, opt_start_seq: start }
+
 const pendingOf = (message: JsMsg): Pending => ({
   message: { seq: message.seq, subject: message.subject, time: Number(message.timestampNanos / 1_000_000n), text: message.string() },
   pending: message.info.pending,
@@ -90,10 +93,10 @@ export function followRig(options: {
       const consumer = yield* attempt('follow', () =>
         client.consumers.get(name, {
           filter_subjects: [...options.stream.followed],
-          ...(start === undefined ? { deliver_policy: DeliverPolicy.New } : { deliver_policy: DeliverPolicy.StartSequence, opt_start_seq: start }),
+          ...replayFrom(start),
         }),
       )
-      const caughtAtStart = start === undefined || (yield* attempt('follow', () => consumer.info())).num_pending === 0
+      const caughtAtStart = (yield* attempt('follow', () => consumer.info())).num_pending === 0
       const messages = yield* attempt('follow', () => consumer.consume({ max_messages: options.readBatch }))
       const lost = Stream.fromEffect(Effect.promise(() => connection.closed())).pipe(Stream.flatMap(error => Stream.fail(new BrokerLost({ issue: error?.message }))))
 

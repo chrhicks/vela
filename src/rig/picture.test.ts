@@ -56,6 +56,20 @@ describe('picture', () => {
     expect(picture.rig()).toMatchObject({ at: t(10), run: 'run-b', connection: 2 })
   })
 
+  it('holds devices heard before any connection message, and forgets them at a fresh connection', () => {
+    const picture = makePicture()
+
+    picture.apply(wire(t(1), 'def', 'mount', 'TELESCOPE_PARK', { PARK: true }, 'Ok'))
+
+    expect(picture.property('mount', 'TELESCOPE_PARK')?.values).toEqual({ PARK: true })
+    expect(picture.heardAt()).toBe(t(1))
+
+    picture.apply(connected(t(10)))
+
+    expect(picture.property('mount', 'TELESCOPE_PARK')).toBeUndefined()
+    expect(picture.rig()).toMatchObject({ at: t(10) })
+  })
+
   it('forgets the devices when the rig loses indiserver', () => {
     const picture = makePicture()
 

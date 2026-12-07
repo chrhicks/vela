@@ -186,7 +186,30 @@ describe('night', () => {
     expect(night.devices.flatMap(device => device.fields).filter(field => field.label !== 'State').every(field => field.status === 'unknown')).toBe(true)
   })
 
-  it('says there is no rig connection when the stream holds none, and loading before the replay is done', () => {
+  it('is live on device traffic heard without a connection message, as when devices power on under a rig program already running', () => {
+    const picture = makePicture()
+
+    define(picture, t(1), 'mount', 'CONNECTION', { CONNECT: true, DISCONNECT: false })
+    define(picture, t(1), 'mount', 'EQUATORIAL_EOD_COORD', { RA: 5.5, DEC: -5.25 })
+    picture.caughtUp()
+
+    const night = makeNight(picture, settings, t(2))
+
+    expect(night.phase).toBe('live')
+    expect(night.rig.connectedAt).toBeUndefined()
+    expect(deviceOf(night, 'mount').fields.find(field => field.status !== 'unknown')?.status).toBe('current')
+  })
+
+  it('goes silent on device traffic heard without a connection message once it stops', () => {
+    const picture = makePicture()
+
+    define(picture, t(1), 'mount', 'EQUATORIAL_EOD_COORD', { RA: 5.5, DEC: -5.25 })
+    picture.caughtUp()
+
+    expect(makeNight(picture, settings, t(20)).phase).toBe('silent')
+  })
+
+  it('says nothing is heard when the stream holds nothing from the rig, and loading before the replay is done', () => {
     const empty = makePicture()
 
     expect(makeNight(empty, settings, t(0)).phase).toBe('loading')
