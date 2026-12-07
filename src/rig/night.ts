@@ -80,8 +80,7 @@ export function makeNight(picture: Picture, settings: NightSettings, now: number
   const rig = picture.rig()
   const heardAt = picture.heardAt()
   const silentMs = heardAt === undefined ? undefined : now - heardAt
-  const silent = silentMs !== undefined && silentMs > settings.silenceMs
-  const phase: Phase = !picture.isReady() ? 'loading' : rig === undefined ? 'no-connection' : silent ? 'silent' : 'live'
+  const phase: Phase = !picture.isReady() ? 'loading' : silentMs === undefined ? 'no-connection' : silentMs > settings.silenceMs ? 'silent' : 'live'
 
   function connected(device: string): boolean | undefined {
     const property = picture.property(device, 'CONNECTION')

@@ -1,6 +1,7 @@
 import { Effect, Stream } from 'effect'
 import { describe, expect, it } from 'vitest'
-import { withCaughtUp, type Followed, type Pending } from './follow.ts'
+import { DeliverPolicy } from '@nats-io/jetstream'
+import { replayFrom, withCaughtUp, type Followed, type Pending } from './follow.ts'
 
 const pending = (seq: number, left: number): Pending => ({ message: { seq, subject: 'rig-test.client', time: seq, text: '{}' }, pending: left })
 
@@ -16,5 +17,15 @@ describe('withCaughtUp', () => {
 
   it('marks it before anything when there was nothing to replay', async () => {
     expect(await marks(true, [pending(7, 0)])).toEqual(['caught up', 7])
+  })
+})
+
+describe('replayFrom', () => {
+  it('replays everything the stream keeps when it holds no rig connection', () => {
+    expect(replayFrom(undefined)).toEqual({ deliver_policy: DeliverPolicy.All })
+  })
+
+  it('replays from the latest connection when there is one', () => {
+    expect(replayFrom(40)).toEqual({ deliver_policy: DeliverPolicy.StartSequence, opt_start_seq: 40 })
   })
 })
