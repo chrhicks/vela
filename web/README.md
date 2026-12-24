@@ -30,7 +30,7 @@ The target picker asks the service: `GET /targets/best-placed` with nothing type
 
 The frame inspect view (`/frame/N`, `routes/inspect/FramePage.tsx` over `routes/inspect/Inspector.tsx`) shows the Nth kept frame of the run: its preview with a box to place by a click or a drag, that box at one screen pixel a camera pixel, and nine crops at the same scale from the corners, the edges and the centre. The crops come from `GET /frame-crop`, cut from the camera's file with the preview's brightness curves; `GET /frame-shape` gives the frame's size in camera pixels, and `state/crop-box.ts` works out each box.
 
-The stack inspect view (`/stack`) is the same `routes/inspect/Inspector.tsx` over tonight's latest stack: `GET /stack-picture` for the whole, `GET /stack-crop` for each box and `GET /stack-shape` for its size. A stack pixel is a 2 × 2 colour superpixel binned again by the preview's `bin`, so 100 % on the stack is coarser than 100 % on a frame. Each crop address carries the stack's frame count, so a new frame brings new crops.
+The stack inspect view (`/stack`) is the same `routes/inspect/Inspector.tsx` over tonight's latest stack: `GET /stack-picture` for the whole, `GET /stack-crop` for each box and `GET /stack-shape` for its size. A stack pixel is a camera pixel at the service's `liveStack.accumulateBin` 1, the default, so 100 % on the stack is 100 % on a frame; the whole is drawn smaller, by the preview's `bin`. Each crop address carries the stack's frame count, so a new frame brings new crops.
 
 ## /launch
 

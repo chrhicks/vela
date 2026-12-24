@@ -33,6 +33,13 @@ describe('settings', () => {
     expect(() => decodeConfig(VelaSettings, { ...minimal, feed: {} })).toThrow()
   })
 
+  it('stacks at full size with bfits from the PATH when the config says nothing of the live stack, and takes only bins bfits has', () => {
+    expect(decodeConfig(VelaSettings, minimal).liveStack).toEqual({ program: 'bfits', accumulateBin: 1, threads: 8, maxRmsPixels: 0.5, requestTimeoutSeconds: 30 })
+    expect(decodeConfig(VelaSettings, { ...minimal, liveStack: { accumulateBin: 4 } }).liveStack).toMatchObject({ program: 'bfits', accumulateBin: 4, threads: 8 })
+    expect(() => decodeConfig(VelaSettings, { ...minimal, liveStack: { accumulateBin: 3 } })).toThrow()
+    expect(() => decodeConfig(VelaSettings, { ...minimal, liveStack: { threads: 0 } })).toThrow()
+  })
+
   it('has no default for where the run file is', () => {
     expect(() => decodeConfig(VelaSettings, { ...minimal, capture: {} })).toThrow()
   })

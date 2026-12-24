@@ -7,6 +7,7 @@ import { SurveyConfig } from './sky/survey.ts'
 import { ReviewSettings } from './review/settings.ts'
 import { SweepSettings } from './sweep/settings.ts'
 import { ForecastSettings } from './forecast/settings.ts'
+import { LiveStackSettings } from './stack/settings.ts'
 
 export const FrameSettings = Schema.Struct({
   rig: described("The rig's id on the entries Vela publishes, the same id the rig program's entries carry", Schema.String, 'fra-cria'),
@@ -352,6 +353,7 @@ export const VelaSettings = Schema.Struct({
   forecast: described('The cloud forecast for the site the mount reports, from the National Weather Service and Open-Meteo', ForecastSettings, {}),
   sweep: described('The horizon sweep: the columns, steps and limits of its path', SweepSettings, {}),
   start: described('Starting a target from the picker: home, stop guiding, slew and centre, autofocus, guiding, then the run', StartRoutineSettings, {}),
+  liveStack: described("The live stack of each target's light frames, kept by bfits while the night goes on", LiveStackSettings, {}),
   streamViewer: Schema.optionalKey(
     Schema.NonEmptyString.annotate({
       description: "The address of Cria's stream viewer, which shows the raw INDI wire. The Activity view links to it; without it, there is no link",

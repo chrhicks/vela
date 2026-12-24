@@ -18,6 +18,13 @@
   "capture": {
     "runFile": "/home/example/.local/state/vela/run.json"
   },
+  "liveStack": {
+    "program": "bfits",
+    "accumulateBin": 1,
+    "threads": 8,
+    "maxRmsPixels": 0.5,
+    "requestTimeoutSeconds": 30
+  },
   "silenceSeconds": 10,
   "pageRefreshSeconds": 1,
   "historyReadBatch": 2048,
