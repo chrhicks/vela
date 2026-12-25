@@ -107,10 +107,11 @@ const activity = makeActivity({
   nightOf: at => nightOf(at, naming),
 })
 
-function lost(reason: string): never {
-  console.error(`vela: ${reason}`)
-  process.exit(1)
-}
+const lost = (reason: string) =>
+  Effect.sync(() => console.error(`vela: ${reason}`)).pipe(
+    Effect.andThen(Effect.suspend(() => stacks.close())),
+    Effect.andThen(Effect.sync(() => process.exit(1))),
+  )
 
 const sender = makeSender({
   subjectOf: stream.command,
@@ -261,16 +262,10 @@ const page = makePage({
 
 const measureStats = makeFrameStats({ stars: settings.stars, analyze: makeAnalyze(settings.bfits), solve: solveFrame, unsolved: error => console.error(`vela: ${error.message}`) })
 const unmeasured = (error: { readonly message: string }) => Effect.sync(() => console.error(`vela: ${error.message}`))
-const stars = settings.stars
-const stacks = makeStacks({
-  keepDir: frames.keepDir,
-  preview: frames.preview,
-  solve: (path, near, fieldDegrees) => (stars?.catalog === undefined ? Promise.resolve('') : solveFrame(stars.program, stars.catalog, path, near, stars.solveRadiusDegrees, fieldDegrees)),
-  failed: (file, error) => console.error(`vela: could not stack ${file}: ${String(error)}`),
-})
 const publishStack = (count: StackCount | undefined) => {
   if (count !== undefined) publishEntry(stream.vela('stack'), 'vela.stack', `${count.sequence}:${count.frames}:${count.leftOut}`, { ...count })
 }
+const stacks = makeStacks({ keepDir: frames.keepDir, preview: frames.preview, settings: settings.liveStack, report: line => console.error(`vela: ${line}`), recounted: publishStack })
 const review = makeReview({
   settings: settings.review,
   reviewer: makeReviewer(settings.review, anthropicMessages()),
@@ -288,6 +283,10 @@ const review = makeReview({
 
 if (settings.review.enabled) console.error(`vela: frame review is on, asking ${settings.review.models.join(' and ')}; it needs the sign-in from ant auth login`)
 
+const stopSignals: ReadonlyArray<NodeJS.Signals> = ['SIGTERM', 'SIGINT']
+
+for (const signal of stopSignals) process.once(signal, () => void runHandledPromise(stacks.close()).finally(() => process.kill(process.pid, signal)))
+
 let statsQueue: Promise<void> = Promise.resolve()
 
 function measureKept(frame: { readonly night: string; readonly file: string; readonly sequence?: string }) {
@@ -302,12 +301,10 @@ function measureKept(frame: { readonly night: string; readonly file: string; rea
       await saveStats(path, stats)
       page.framesChanged()
       publishEntry(stream.vela('frame'), 'vela.frame.stats', frame.file, { night: frame.night, file: frame.file, ...(frame.sequence === undefined ? {} : { sequence: frame.sequence }), ...stats })
-      publishStack(await stacks.add(frame, stats.solution))
+      publishStack(await runHandledPromise(stacks.add(frame)))
     })
     .catch((error: unknown) => console.error(`vela: could not measure ${frame.file}: ${String(error)}`))
 }
-
-statsQueue = statsQueue.then(() => stacks.rebuild(nightOf(Date.now(), naming), publishStack)).catch((error: unknown) => console.error(`vela: could not rebuild tonight's stacks: ${String(error)}`))
 
 const keeper = makeKeeper({
   ssh: makeSsh(frames.host, frames.sshTimeoutSeconds * 1000),
@@ -571,7 +568,7 @@ const feedApp = FeedServer.pipe(
       Layer.succeed(DetailSurveyKept, { survey: detailSurveyKept, tilesDir: settings.skyDetail.tilesDir }),
       Layer.succeed(DevelopedFrames, { get: (night, file) => Effect.tryPromise({ try: () => developedFrames.get(night, file), catch: cause => new FrameUndeveloped({ night, file, cause }) }) }),
       Layer.succeed(Previews, { get: (night, file) => Effect.tryPromise({ try: () => previews.get(night, file), catch: cause => new PreviewFailed({ night, file, cause }) }) }),
-      Layer.succeed(StackPictures, { picture: (night, sequence) => Effect.sync(() => stacks.picture(night, sequence)), shape: (night, sequence) => Effect.sync(() => stacks.shape(night, sequence)), crop: (night, sequence, box) => Effect.sync(() => stacks.crop(night, sequence, box)) }),
+      Layer.succeed(StackPictures, stacks),
       Layer.succeed(CommandLog, {
         newId: Effect.sync(() => randomUUID()),
         pressed: (id, request) => Effect.sync(() => publishEntry(stream.vela('command'), 'vela.command.pressed', id, { id, command: request.command, key: pressKey(request) })),
@@ -602,12 +599,14 @@ const { feed, broker } = await runHandledPromise(
   Layer.buildWithScope(Layer.provideMerge(feedApp, brokerOf(settings.broker)), servicesScope).pipe(
     Effect.map(context => ({ feed: Context.get(context, Feed), broker: Context.get(context, Broker) })),
     Effect.catchTags({
-      BrokerUnreachable: error => Effect.sync(() => lost(`the broker at ${error.servers} could not be reached: ${error.issue}`)),
-      ServeError: error => Effect.sync(() => lost(`the event stream could not listen on ${settings.feed.host}:${settings.feed.port}: ${String(error.cause)}`)),
-      PlatformError: error => Effect.sync(() => lost(`the web app could not be served from ${settings.feed.webRoot}: ${error.message}`)),
+      BrokerUnreachable: error => lost(`the broker at ${error.servers} could not be reached: ${error.issue}`),
+      ServeError: error => lost(`the event stream could not listen on ${settings.feed.host}:${settings.feed.port}: ${String(error.cause)}`),
+      PlatformError: error => lost(`the web app could not be served from ${settings.feed.webRoot}: ${error.message}`),
     }),
   ),
 )
+
+statsQueue = statsQueue.then(() => runHandledPromise(stacks.rebuild(nightOf(Date.now(), naming), publishStack))).catch((error: unknown) => console.error(`vela: could not rebuild tonight's stacks: ${String(error)}`))
 
 function observe(entry: Entry) {
   picture.apply(entry)
@@ -727,9 +726,9 @@ await runHandledPromise(
     Stream.runForEach(handleFollowed),
     Effect.provideService(Broker, broker),
     Effect.catchTags({
-      StreamUnreadable: error => Effect.sync(() => lost(`the stream ${error.stream} could not be read (${error.step}): ${error.issue}`)),
-      BrokerLost: error => Effect.sync(() => lost(`broker connection lost${error.issue === undefined ? '' : `: ${error.issue}`}`)),
-      FollowEnded: error => Effect.sync(() => lost(`the stream ${error.stream} ended`)),
+      StreamUnreadable: error => lost(`the stream ${error.stream} could not be read (${error.step}): ${error.issue}`),
+      BrokerLost: error => lost(`broker connection lost${error.issue === undefined ? '' : `: ${error.issue}`}`),
+      FollowEnded: error => lost(`the stream ${error.stream} ended`),
     }),
   ),
 )

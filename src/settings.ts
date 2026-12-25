@@ -8,6 +8,7 @@ import { ReviewSettings } from './review/settings.ts'
 import { SweepSettings } from './sweep/settings.ts'
 import { ForecastSettings } from './forecast/settings.ts'
 import { BfitsSettings } from './frames/settings.ts'
+import { drawsWhole, LiveStackSettings } from './stack/settings.ts'
 
 export const FrameSettings = Schema.Struct({
   rig: described("The rig's id on the entries Vela publishes, the same id the rig program's entries carry", Schema.String, 'fra-cria'),
@@ -46,7 +47,7 @@ export const FrameSettings = Schema.Struct({
     'How the preview of a frame is made',
     Schema.Struct({
       bin: described(
-        'Superpixels averaged into one preview pixel, each side, from 1 to 8',
+        'Superpixels averaged into one pixel of a preview or of the whole live stack, each side, from 1 to 8',
         Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
         2,
       ),
@@ -343,6 +344,7 @@ export const VelaSettings = Schema.Struct({
   forecast: described('The cloud forecast for the site the mount reports, from the National Weather Service and Open-Meteo', ForecastSettings, {}),
   sweep: described('The horizon sweep: the columns, steps and limits of its path', SweepSettings, {}),
   start: described('Starting a target from the picker: home, stop guiding, slew and centre, autofocus, guiding, then the run', StartRoutineSettings, {}),
+  liveStack: described("The live stack of each target's light frames, kept by bfits while the night goes on", LiveStackSettings, {}),
   streamViewer: Schema.optionalKey(
     Schema.NonEmptyString.annotate({
       description: "The address of Cria's stream viewer, which shows the raw INDI wire. The Activity view links to it; without it, there is no link",
@@ -353,6 +355,12 @@ export const VelaSettings = Schema.Struct({
     Schema.Number,
     2048,
   ),
-})
+}).check(
+  Schema.makeFilter(({ frames, liveStack }) =>
+    drawsWhole(frames.preview.bin, liveStack.accumulateBin)
+      ? undefined
+      : { path: ['frames', 'preview', 'bin'], issue: `bfits cannot draw a whole stack kept at liveStack.accumulateBin ${liveStack.accumulateBin} with this preview bin: twice the preview bin must be a multiple of accumulateBin, or no more than it` },
+  ),
+)
 
 export type VelaSettings = typeof VelaSettings.Type

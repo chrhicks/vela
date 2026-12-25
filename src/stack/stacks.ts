@@ -1,14 +1,12 @@
-import { Result, Schema } from 'effect'
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { CropOutside, isInside, type CropBox } from '../frames/crop.ts'
-import { readFits } from '../frames/fits.ts'
+import { Effect, Schema, type Result } from 'effect'
+import { operationObjects } from '../../state/entries.ts'
+import type { CropBox, CropOutside } from '../frames/crop.ts'
 import { listNight } from '../frames/library.ts'
-import { stretch, superpixels, text, type PreviewSettings } from '../frames/preview.ts'
-import { encodePng } from '../frames/png.ts'
-import { operationObjects, type SkyPosition } from '../../state/entries.ts'
-import { fieldHeightDegrees, isLight, PlateSolution, pointingOf, readSolution, statsName } from '../frames/stats.ts'
-import { makeStack, type Stack } from './stack.ts'
+import type { PreviewSettings } from '../frames/preview.ts'
+import { BfitsFailure, type Drawn } from './bfits.ts'
+import { makeLiveStack, type LiveStack, type StackShape } from './live-stack.ts'
+import type { LiveStackSettings } from './settings.ts'
 
 export interface StackedFrame {
   readonly night: string
@@ -26,174 +24,101 @@ export interface StackCount {
 export interface StacksOptions {
   readonly keepDir: string
   readonly preview: PreviewSettings
-  readonly solve: (path: string, near: SkyPosition, fieldDegrees: number | undefined) => Promise<string>
-  readonly failed: (file: string, error: unknown) => void
+  readonly settings: LiveStackSettings
+  readonly report: (line: string) => void
+  readonly recounted: (count: StackCount) => void
 }
 
-interface Developed {
-  readonly planes: ReadonlyArray<Uint16Array>
-  readonly tables: ReadonlyArray<Uint8Array>
-}
+export class StackUnavailable extends Schema.TaggedError<StackUnavailable>()('StackUnavailable', { night: Schema.String, sequence: Schema.String, cause: BfitsFailure }) {}
 
-interface Kept {
-  readonly stack: Stack
-  readonly topDown: boolean
-  developed: Developed | undefined
-  picture: Buffer | undefined
-}
-
-export interface StackPicture {
-  readonly png: Buffer
-  readonly frames: number
-}
-
-export interface StackShape {
-  readonly width: number
-  readonly height: number
+export interface Stacks {
+  readonly add: (frame: StackedFrame) => Effect.Effect<StackCount | undefined>
+  readonly picture: (night: string, sequence: string) => Effect.Effect<Drawn | undefined, StackUnavailable>
+  readonly shape: (night: string, sequence: string) => Effect.Effect<StackShape | undefined, StackUnavailable>
+  readonly crop: (night: string, sequence: string, box: CropBox) => Effect.Effect<Result.Result<Drawn, CropOutside> | undefined, StackUnavailable>
+  readonly rebuild: (tonight: string, each: (count: StackCount) => void) => Effect.Effect<void>
+  readonly close: () => Effect.Effect<void>
 }
 
 const stacked = (sequence: string | undefined): sequence is string => sequence !== undefined && !sequence.startsWith(operationObjects.test) && !sequence.startsWith(operationObjects.sweep)
 
-const decodeKept = Schema.decodeUnknownPromise(Schema.fromJsonString(Schema.Struct({ solution: Schema.optionalKey(Schema.NullOr(PlateSolution)) })))
+export function makeStacks({ keepDir, preview, settings, report, recounted }: StacksOptions): Stacks {
+  const stacks = new Map<string, LiveStack>()
+  const ending = new Set<LiveStack>()
+  let night: string | undefined
+  let closed = false
 
-const isMissing = (error: unknown) => error instanceof Error && 'code' in error && error.code === 'ENOENT'
+  const closeAll = Effect.suspend(() => {
+    for (const stack of stacks.values()) ending.add(stack)
 
-async function keptSolution(path: string): Promise<PlateSolution | null | undefined> {
-  const text = await readFile(statsName(path), 'utf8').catch((error: unknown) => {
-    if (isMissing(error)) return undefined
-    throw error
+    stacks.clear()
+
+    return Effect.forEach(ending, stack => Effect.tap(stack.close, () => Effect.sync(() => ending.delete(stack))), { concurrency: 'unbounded', discard: true })
   })
 
-  return text === undefined ? undefined : (await decodeKept(text)).solution
-}
+  const stackOf = (stackNight: string, sequence: string) =>
+    Effect.gen(function* () {
+      const kept = stacks.get(sequence)
 
-export function makeStacks({ keepDir, preview, solve, failed }: StacksOptions) {
-  const kept = new Map<string, Kept>()
-  const leftOut = new Map<string, number>()
-  const added = new Set<string>()
-  let night: string | undefined
+      if (kept !== undefined) return kept
 
-  const countOf = (frameNight: string, sequence: string): StackCount => ({ night: frameNight, sequence, frames: kept.get(sequence)?.stack.frames ?? 0, leftOut: leftOut.get(sequence) ?? 0 })
-  const leaveOut = (sequence: string) => leftOut.set(sequence, (leftOut.get(sequence) ?? 0) + 1)
+      const made = yield* makeLiveStack({
+        settings,
+        preview,
+        leftOut: (path, reason) => report(`left ${path} out of the stack of ${sequence}: ${reason}`),
+        failed: failure => report(`the stack of ${sequence} has to wait: ${failure.message}`),
+        recounted: tally => recounted({ night: stackNight, sequence, ...tally }),
+      })
 
-  async function add(frame: StackedFrame, known: PlateSolution | null | undefined): Promise<StackCount | undefined> {
-    const { sequence } = frame
+      stacks.set(sequence, made)
 
-    if (!stacked(sequence) || added.has(`${frame.night}/${frame.file}`)) return undefined
-    if (frame.night !== night) {
-      kept.clear()
-      leftOut.clear()
-      added.clear()
-      night = frame.night
-    }
-
-    return stackFrame(frame, sequence, known).catch((error: unknown) => {
-      failed(frame.file, error)
-      added.add(`${frame.night}/${frame.file}`)
-      leaveOut(sequence)
-
-      return countOf(frame.night, sequence)
+      return made
     })
-  }
 
-  async function stackFrame(frame: StackedFrame, sequence: string, known: PlateSolution | null | undefined): Promise<StackCount | undefined> {
-    const path = join(keepDir, frame.night, frame.file)
-    const fits = readFits(await readFile(path))
+  const add = ({ night: frameNight, file, sequence }: StackedFrame) =>
+    Effect.gen(function* () {
+      if (!stacked(sequence)) return undefined
 
-    if (!isLight(fits.header)) return undefined
-
-    added.add(`${frame.night}/${frame.file}`)
-
-    const near = pointingOf(fits.header)
-    const recorded = known === undefined ? await keptSolution(path) : known
-    const solution = recorded !== undefined ? recorded : near === undefined ? null : readSolution(await solve(path, near, fieldHeightDegrees(fits.header, fits.height)))
-    const binned = { ...superpixels(fits, preview.bin), cell: preview.bin * 2 }
-
-    if (solution === null) {
-      leaveOut(sequence)
-
-      return countOf(frame.night, sequence)
-    }
-
-    const entry = kept.get(sequence) ?? { stack: makeStack(solution, binned), topDown: text(fits.header, 'ROWORDER')?.toUpperCase() === 'TOP-DOWN', developed: undefined, picture: undefined }
-
-    if (!entry.stack.add(binned, solution)) leaveOut(sequence)
-
-    entry.developed = undefined
-    entry.picture = undefined
-    kept.set(sequence, entry)
-
-    return countOf(frame.night, sequence)
-  }
-
-  const keptFor = (asked: string, sequence: string) => {
-    const entry = asked === night ? kept.get(sequence) : undefined
-
-    return entry === undefined || entry.stack.frames === 0 ? undefined : entry
-  }
-
-  function developedOf(entry: Kept): Developed {
-    if (entry.developed !== undefined) return entry.developed
-
-    const planes = entry.stack.mean()
-
-    entry.developed = { planes, tables: planes.map(plane => stretch(plane, preview)) }
-
-    return entry.developed
-  }
-
-  function render(entry: Kept, box: CropBox): Buffer {
-    const { width, height } = entry.stack
-    const { planes, tables } = developedOf(entry)
-    const rgb = new Uint8Array(box.width * box.height * 3)
-
-    for (let row = 0; row < box.height; row += 1) {
-      const shownRow = box.y + row
-      const source = entry.topDown ? shownRow : height - 1 - shownRow
-
-      for (let column = 0; column < box.width; column += 1) {
-        for (let channel = 0; channel < 3; channel += 1) rgb[(row * box.width + column) * 3 + channel] = tables[channel]?.[planes[channel]?.[source * width + box.x + column] ?? 0] ?? 0
+      if (frameNight !== night) {
+        night = frameNight
+        yield* closeAll
       }
-    }
 
-    return encodePng(box.width, box.height, rgb)
+      if (closed) return undefined
+
+      const stack = yield* stackOf(frameNight, sequence)
+      const tally = yield* stack.add(join(keepDir, frameNight, file))
+
+      return tally === undefined ? undefined : { night: frameNight, sequence, ...tally }
+    })
+
+  const asked = <Answer>(askedNight: string, sequence: string, ask: (stack: LiveStack) => Effect.Effect<Answer | undefined, BfitsFailure>) =>
+    Effect.suspend(() => {
+      const stack = askedNight === night ? stacks.get(sequence) : undefined
+
+      return stack === undefined ? Effect.succeed(undefined) : ask(stack).pipe(Effect.mapError(cause => new StackUnavailable({ night: askedNight, sequence, cause })))
+    })
+
+  return {
+    add,
+    picture: (askedNight, sequence) => asked(askedNight, sequence, stack => stack.picture),
+    shape: (askedNight, sequence) => asked(askedNight, sequence, stack => stack.shape),
+    crop: (askedNight, sequence, box) => asked(askedNight, sequence, stack => stack.crop(box)),
+    rebuild: (tonight, each) =>
+      Effect.gen(function* () {
+        const { frames } = yield* Effect.promise(() => listNight(keepDir, tonight))
+
+        for (const { file, sequence } of [...frames].reverse()) {
+          const count = yield* add({ night: tonight, file, sequence: sequence ?? undefined })
+
+          if (count !== undefined) each(count)
+        }
+      }),
+    close: () =>
+      Effect.suspend(() => {
+        closed = true
+
+        return closeAll
+      }),
   }
-
-  function picture(asked: string, sequence: string): StackPicture | undefined {
-    const entry = keptFor(asked, sequence)
-
-    if (entry === undefined) return undefined
-
-    entry.picture ??= render(entry, { x: 0, y: 0, width: entry.stack.width, height: entry.stack.height })
-
-    return { png: entry.picture, frames: entry.stack.frames }
-  }
-
-  function shape(asked: string, sequence: string): StackShape | undefined {
-    const entry = keptFor(asked, sequence)
-
-    return entry === undefined ? undefined : { width: entry.stack.width, height: entry.stack.height }
-  }
-
-  function crop(asked: string, sequence: string, box: CropBox): Result.Result<StackPicture, CropOutside> | undefined {
-    const entry = keptFor(asked, sequence)
-
-    if (entry === undefined) return undefined
-
-    const { width, height } = entry.stack
-
-    return isInside(box, entry.stack) ? Result.succeed({ png: render(entry, box), frames: entry.stack.frames }) : Result.fail(new CropOutside({ box, width, height }))
-  }
-
-  async function rebuild(tonight: string, each: (count: StackCount) => void) {
-    const { frames } = await listNight(keepDir, tonight)
-
-    for (const row of [...frames].reverse()) {
-      const count = await add({ night: tonight, file: row.file, sequence: row.sequence ?? undefined }, undefined)
-
-      if (count !== undefined) each(count)
-    }
-  }
-
-  return { add, picture, shape, crop, rebuild }
 }

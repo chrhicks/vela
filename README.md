@@ -35,4 +35,4 @@ pnpm install
 ./verify.sh
 ```
 
-Needs Node 26 and pnpm.
+Needs Node 26 and pnpm. The live stack needs `bfits` 0.3.0 or newer: on the PATH of the service, or its full path in `liveStack.program`. Without it there is no stack; everything else works.

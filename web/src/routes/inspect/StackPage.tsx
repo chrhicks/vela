@@ -9,7 +9,7 @@ import { duration } from '../../rig/words.ts'
 import { Inspector } from './Inspector.tsx'
 
 export function StackPage() {
-  const { night } = useLink()
+  const { night, startToken } = useLink()
   const run = useRig(rig => rig.run)
   const kept = useRig(rig => rig.frames)
   const latest = useRig(rig => rig.stack)
@@ -34,10 +34,10 @@ export function StackPage() {
         <ActionLink to="/">Close</ActionLink>
       </PageHeader>
 
-      {stack === undefined ? (
+      {stack === undefined || startToken === undefined ? (
         <Statement size="instruction">No frames stacked tonight yet</Statement>
       ) : (
-        <Inspector key={`${stack.night}/${stack.sequence}`} whole="stack" shapeAddress={stackShapeAddress(stack)} wholeAddress={stackPictureAddress(stack)} cropAt={box => stackCropAddress(stack, box)} />
+        <Inspector key={`${stack.night}/${stack.sequence}`} whole="stack" shapeAddress={stackShapeAddress(stack, startToken)} wholeAddress={stackPictureAddress(stack, startToken)} cropAt={box => stackCropAddress(stack, startToken, box)} />
       )}
     </Page>
   )
