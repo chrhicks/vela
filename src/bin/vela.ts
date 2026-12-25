@@ -12,6 +12,7 @@ import { makeSender } from '../commands/sender.ts'
 import { readConfig } from '../config.ts'
 import { makeActivity } from '../activity/activity.ts'
 import { announcesFrame } from '../frames/announce.ts'
+import { makeAnalyze, makeDrawPreview } from '../frames/bfits.ts'
 import { frameEntry } from '../frames/entry.ts'
 import { makeKeeper } from '../frames/keeper.ts'
 import { makeNamer } from '../frames/names.ts'
@@ -240,7 +241,7 @@ const centre = makeCentre({
   settings: { mount: devices.mount, camera: devices.primary, ...settings.centre },
   now: Date.now,
 })
-const previews = makePreviews(frames.keepDir, frames.preview)
+const previews = makePreviews(frames.keepDir, makeDrawPreview(settings.bfits, frames.preview))
 const developedFrames = makeDeveloped(frames.keepDir, frames.preview)
 
 const page = makePage({
@@ -258,7 +259,8 @@ const page = makePage({
   copies: { left: () => keeper.left(), again: () => void keeper.requestScan() },
 })
 
-const measureStats = makeFrameStats(settings.stars, (step, path, error) => console.error(`vela: ASTAP ${step === 'solve' ? 'solve' : 'star list'} failed for ${path}: ${String(error)}`))
+const measureStats = makeFrameStats({ stars: settings.stars, analyze: makeAnalyze(settings.bfits), solve: solveFrame, unsolved: error => console.error(`vela: ${error.message}`) })
+const unmeasured = (error: { readonly message: string }) => Effect.sync(() => console.error(`vela: ${error.message}`))
 const stars = settings.stars
 const stacks = makeStacks({
   keepDir: frames.keepDir,
@@ -293,7 +295,9 @@ function measureKept(frame: { readonly night: string; readonly file: string; rea
 
   statsQueue = statsQueue
     .then(async () => {
-      const stats = await measureStats(path)
+      const stats = await runHandledPromise(measureStats(path).pipe(Effect.catchTags({ BfitsFailed: unmeasured, AnalysisUnreadable: unmeasured, HeaderUnreadable: unmeasured })))
+
+      if (stats === undefined) return
 
       await saveStats(path, stats)
       page.framesChanged()

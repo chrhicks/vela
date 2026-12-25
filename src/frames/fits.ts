@@ -82,7 +82,7 @@ export function headerCards(bytes: Buffer): ReadonlyArray<Card> | undefined {
   return undefined
 }
 
-function readHeader(bytes: Buffer) {
+function scanHeader(bytes: Buffer) {
   const header = new Map<string, HeaderValue>()
 
   for (let offset = 0; offset + cardBytes <= bytes.length; offset += cardBytes) {
@@ -93,8 +93,10 @@ function readHeader(bytes: Buffer) {
     if (card.slice(8, 10) === '= ') header.set(keyword, parseValue(card.slice(10)))
   }
 
-  throw new Error('FITS header has no END card')
+  return undefined
 }
+
+export const headerValues = (bytes: Buffer): ReadonlyMap<string, HeaderValue> | undefined => scanHeader(bytes)?.header
 
 function integerKey(header: ReadonlyMap<string, HeaderValue>, key: string) {
   const value = header.get(key)
@@ -111,7 +113,11 @@ function numberKey(header: ReadonlyMap<string, HeaderValue>, key: string, fallba
 }
 
 export function readFits(bytes: Buffer): Fits {
-  const { header, dataStart } = readHeader(bytes)
+  const scanned = scanHeader(bytes)
+
+  if (scanned === undefined) throw new Error('FITS header has no END card')
+
+  const { header, dataStart } = scanned
 
   if (header.get('SIMPLE') !== true) throw new Error('not a FITS file')
   if (integerKey(header, 'BITPIX') !== 16) throw new Error('only 16-bit FITS images are read')

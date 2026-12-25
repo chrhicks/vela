@@ -7,6 +7,7 @@ import { SurveyConfig } from './sky/survey.ts'
 import { ReviewSettings } from './review/settings.ts'
 import { SweepSettings } from './sweep/settings.ts'
 import { ForecastSettings } from './forecast/settings.ts'
+import { BfitsSettings } from './frames/settings.ts'
 
 export const FrameSettings = Schema.Struct({
   rig: described("The rig's id on the entries Vela publishes, the same id the rig program's entries carry", Schema.String, 'fra-cria'),
@@ -45,12 +46,12 @@ export const FrameSettings = Schema.Struct({
     'How the preview of a frame is made',
     Schema.Struct({
       bin: described(
-        'Superpixels averaged into one preview pixel, each side',
-        Schema.Number,
+        'Superpixels averaged into one preview pixel, each side, from 1 to 8',
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
         2,
       ),
-      blackSigmas: described('Where each colour is cut to black, in noise spreads (1.4826 times the median absolute deviation) below its median', Schema.Number, 2.8),
-      targetMedian: described("The brightness, 0 to 1, each colour's median is moved to by the midtones curve", Schema.Number, 0.25),
+      blackSigmas: described('Where each colour is cut to black, in noise spreads (1.4826 times the median absolute deviation) below its median', Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)), 2.8),
+      targetMedian: described("The brightness, above 0 and below 1, each colour's median is moved to by the midtones curve", Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThan(1)), 0.25),
     }),
     {},
   ),
@@ -181,29 +182,18 @@ export const ShortlistSettings = Schema.Struct({
 })
 
 export const StarSettings = Schema.Struct({
-  program: Schema.String.annotate({ description: 'The ASTAP command-line program (astap_cli) on this machine, which counts and sizes the stars of each kept imaging frame' }),
-  catalog: Schema.optionalKey(Schema.String.annotate({ description: "The folder of ASTAP's star database on this machine. With it, each kept imaging frame is also plate solved to find where it points" })),
+  program: Schema.String.annotate({ description: 'The ASTAP command-line program (astap_cli) on this machine, which plate solves the kept light frames and lists the stars of the horizon sweep frames' }),
+  catalog: Schema.optionalKey(Schema.String.annotate({ description: "The folder of ASTAP's star database on this machine. With it, each kept light frame is plate solved to find where it points" })),
   solveRadiusDegrees: described('How far from the pointing in the frame header ASTAP searches when it solves a kept frame, in degrees', Schema.Number, 2),
   analyseSnr: described(
-    'The signal to noise a star needs to be counted',
+    'The signal to noise a star needs to be listed in a horizon sweep frame',
     Schema.Number,
     10,
   ),
   listLimit: described(
-    'The most stars ASTAP lists for a kept frame',
+    'The most stars ASTAP lists for a horizon sweep frame',
     Schema.Int.check(Schema.isGreaterThan(0)),
     10000,
-  ),
-  shapeMinSnr: described(
-    "The signal to noise a star needs for its shape to count towards the frame's elongation",
-    Schema.Number,
-    30,
-  ),
-  shapeStars: described('How many of the brightest strong stars are measured for the elongation', Schema.Int.check(Schema.isGreaterThan(0)), 300),
-  saturated: described(
-    'A star with any pixel at or above this value is left out of the elongation',
-    Schema.Number,
-    60000,
   ),
 })
 
@@ -338,7 +328,8 @@ export const VelaSettings = Schema.Struct({
     { tilesDir: '/mnt/storage/vela/sky/dss-colour-7', address: 'https://skies.esac.esa.int/DSSColor', order: 7, downloads: 4 },
   ),
   align: described('Settings for polar alignment', AlignSettings, {}),
-  stars: Schema.optionalKey(StarSettings.annotate({ description: 'Counting and sizing the stars of each kept imaging frame. Without it, kept frames get only their sky level and noise' })),
+  bfits: described('Measuring each kept frame (its sky level and noise, and the stars of a light frame) and drawing its preview, with bfits', BfitsSettings, {}),
+  stars: Schema.optionalKey(StarSettings.annotate({ description: 'Plate solving the kept light frames, and listing the stars of the horizon sweep frames, with ASTAP. Without it, no kept frame is solved' })),
   autofocus: described('Settings for autofocus', AutofocusSettings, {}),
   launch: described('What the launch steps start on a tap: alignment, and autofocus after the filter answer', LaunchSettings, {}),
   controls: described('The controls page', ControlsSettings, {}),

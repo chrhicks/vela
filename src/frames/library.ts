@@ -1,10 +1,14 @@
-import { open, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { Effect, Result } from 'effect'
+import { runHandledPromise } from '../edge.ts'
+import type { PreviewFailure } from './bfits.ts'
 import { develop, type Developed } from './crop.ts'
-import { headerCards, type Card } from './fits.ts'
+import type { Card } from './fits.ts'
+import { readCards } from './header.ts'
 import { frameNamePattern, previewName, sidecarName, type Sidecar } from './keeper.ts'
 import { nightPattern } from './night.ts'
-import { makePreview, type PreviewSettings } from './preview.ts'
+import type { PreviewSettings } from './preview.ts'
 import { statsName, type FrameStats } from './stats.ts'
 
 export interface FrameRow {
@@ -24,8 +28,6 @@ export interface FrameDetail extends FrameRow {
   readonly cards: ReadonlyArray<Card>
 }
 
-const blockBytes = 2880
-
 export interface Frames {
   readonly night: string
   readonly frames: ReadonlyArray<FrameRow>
@@ -40,29 +42,6 @@ const statsOf = (directory: string, file: string) =>
     text => JSON.parse(text) as FrameStats,
     () => null,
   )
-
-export async function readCards(path: string) {
-  const file = await open(path)
-
-  try {
-    let read = Buffer.alloc(0)
-
-    for (;;) {
-      const block = Buffer.alloc(blockBytes)
-      const { bytesRead } = await file.read(block, 0, blockBytes, read.length)
-
-      if (bytesRead === 0) throw new Error('FITS header has no END card')
-
-      read = Buffer.concat([read, block.subarray(0, bytesRead)])
-
-      const cards = headerCards(read)
-
-      if (cards !== undefined) return cards
-    }
-  } finally {
-    await file.close()
-  }
-}
 
 export async function frameDetail(keepDir: string, night: string, file: string): Promise<FrameDetail | undefined> {
   if (!nightPattern.test(night) || !frameNamePattern.test(file)) return undefined
@@ -96,7 +75,7 @@ export async function listNight(keepDir: string, night: string): Promise<Frames>
   return { night, frames: rows.sort((a, b) => b.keptAt.localeCompare(a.keptAt) || b.file.localeCompare(a.file)) }
 }
 
-export function makePreviews(keepDir: string, settings: PreviewSettings) {
+export function makePreviews(keepDir: string, draw: (path: string) => Effect.Effect<Buffer, PreviewFailure>) {
   const inFlight = new Map<string, Promise<Buffer>>()
 
   async function build(directory: string, file: string) {
@@ -105,12 +84,14 @@ export function makePreviews(keepDir: string, settings: PreviewSettings) {
     try {
       return await readFile(cached)
     } catch {
-      const png = makePreview(await readFile(join(directory, file)), settings)
+      const drawn = await runHandledPromise(Effect.result(draw(join(directory, file))))
 
-      await writeFile(`${cached}.part`, png)
+      if (Result.isFailure(drawn)) throw drawn.failure
+
+      await writeFile(`${cached}.part`, drawn.success)
       await rename(`${cached}.part`, cached)
 
-      return png
+      return drawn.success
     }
   }
 

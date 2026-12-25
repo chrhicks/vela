@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { syntheticFits } from '../testing/fits.ts'
 import { decodePng } from '../testing/png.ts'
 import { cropOf, develop } from './crop.ts'
-import { makePreview } from './preview.ts'
+import { makePreviewRgb } from './preview.ts'
 
 const settings = { bin: 1, blackSigmas: 2.8, targetMedian: 0.25 }
 
@@ -49,7 +49,7 @@ describe('a crop of a frame at full size', () => {
   it('shows the frame the same way up as its preview, whichever row the file starts with', () => {
     const bottomUp = frame()
     const crop = cut(bottomUp, { x: 0, y: 0, width: 16, height: 16 })
-    const preview = decodePng(makePreview(bottomUp, settings))
+    const preview = makePreviewRgb(bottomUp, settings)
     const previewRedAtTop = preview.rgb[(1 * preview.width + 1) * 3]!
     const previewRedAtBottom = preview.rgb[(6 * preview.width + 1) * 3]!
 

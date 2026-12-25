@@ -1,5 +1,4 @@
 import { readFits, type Fits, type HeaderValue } from './fits.ts'
-import { encodePng } from './png.ts'
 
 export interface PreviewSettings {
   readonly bin: number
@@ -132,10 +131,4 @@ export function makePreviewRgb(bytes: Buffer, settings: PreviewSettings) {
   const exposure = fits.header.get('EXPTIME')
 
   return { width, height, rgb, exposureSeconds: typeof exposure === 'number' ? exposure : undefined }
-}
-
-export function makePreview(bytes: Buffer, settings: PreviewSettings) {
-  const { width, height, rgb } = makePreviewRgb(bytes, settings)
-
-  return encodePng(width, height, rgb)
 }

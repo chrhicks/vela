@@ -18,6 +18,14 @@
   "capture": {
     "runFile": "/home/example/.local/state/vela/run.json"
   },
+  "bfits": {
+    "program": "bfits",
+    "snr": 20,
+    "shapeSnr": 25,
+    "maxShaped": 300,
+    "saturation": 60000,
+    "threads": 8
+  },
   "silenceSeconds": 10,
   "pageRefreshSeconds": 1,
   "historyReadBatch": 2048,

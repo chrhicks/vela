@@ -1,12 +1,11 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { syntheticFits } from '../testing/fits.ts'
-import { decodePng } from '../testing/png.ts'
+import { BfitsFailed } from './bfits.ts'
 import { frameDetail, listNight, makePreviews } from './library.ts'
-
-const settings = { bin: 1, blackSigmas: 2.8, targetMedian: 0.25 }
 
 let keepDir = ''
 
@@ -77,34 +76,56 @@ describe('frameDetail', () => {
 })
 
 describe('previews', () => {
-  it('makes a png, saves it next to the frame, and serves the saved one afterwards', async () => {
+  const drawing = () => {
+    const asked: string[] = []
+
+    return { asked, draw: (path: string) => Effect.sync(() => (asked.push(path), Buffer.from(`drawing ${asked.length}`))) }
+  }
+
+  it('draws a preview, saves it next to the frame, and serves the saved one afterwards', async () => {
     await keepFrame('a_001.fits', '2026-11-08T03:00:00.000Z', frame)
-    const previews = makePreviews(keepDir, settings)
-    const png = await previews.get('2026-11-07', 'a_001.fits')
+    const { asked, draw } = drawing()
+    const previews = makePreviews(keepDir, draw)
 
-    expect(png === undefined ? undefined : decodePng(png).width).toBe(4)
-    expect(await readdir(join(keepDir, '2026-11-07'))).toContain('a_001.fits.png')
-
-    await rm(join(keepDir, '2026-11-07', 'a_001.fits'))
-
-    expect(await previews.get('2026-11-07', 'a_001.fits')).toEqual(png)
+    expect(await previews.get('2026-11-07', 'a_001.fits')).toEqual(Buffer.from('drawing 1'))
+    expect(await previews.get('2026-11-07', 'a_001.fits')).toEqual(Buffer.from('drawing 1'))
+    expect(asked).toEqual([join(keepDir, '2026-11-07', 'a_001.fits')])
+    expect((await readdir(join(keepDir, '2026-11-07'))).sort()).toEqual(['a_001.fits', 'a_001.fits.json', 'a_001.fits.png'])
   })
 
   it('answers undefined for a frame that was not kept and for names that are not frame names', async () => {
-    const previews = makePreviews(keepDir, settings)
+    const { asked, draw } = drawing()
+    const previews = makePreviews(keepDir, draw)
 
     await writeFile(join(keepDir, '2026-11-07', 'loose.fits'), frame)
 
     expect(await previews.get('2026-11-07', 'loose.fits')).toBeUndefined()
     expect(await previews.get('2026-11-07', '../../etc/passwd')).toBeUndefined()
     expect(await previews.get('..', 'a_001.fits')).toBeUndefined()
+    expect(asked).toEqual([])
   })
 
   it('makes one preview for two requests at once', async () => {
     await keepFrame('a_001.fits', '2026-11-08T03:00:00.000Z', frame)
-    const previews = makePreviews(keepDir, settings)
+    const { asked, draw } = drawing()
+    const previews = makePreviews(keepDir, draw)
     const [first, second] = await Promise.all([previews.get('2026-11-07', 'a_001.fits'), previews.get('2026-11-07', 'a_001.fits')])
 
     expect(first).toBe(second)
+    expect(asked).toHaveLength(1)
+  })
+
+  it('says why a preview could not be drawn, keeps nothing, and draws it at the next request', async () => {
+    await keepFrame('a_001.fits', '2026-11-08T03:00:00.000Z', frame)
+    const { draw } = drawing()
+    let broken = true
+    const previews = makePreviews(keepDir, path => (broken ? Effect.fail(new BfitsFailed({ program: 'bfits', command: 'preview', path, reason: 'spawn bfits ENOENT' })) : draw(path)))
+
+    await expect(previews.get('2026-11-07', 'a_001.fits')).rejects.toMatchObject({ _tag: 'BfitsFailed', reason: 'spawn bfits ENOENT' })
+    expect((await readdir(join(keepDir, '2026-11-07'))).sort()).toEqual(['a_001.fits', 'a_001.fits.json'])
+
+    broken = false
+
+    expect(await previews.get('2026-11-07', 'a_001.fits')).toEqual(Buffer.from('drawing 1'))
   })
 })

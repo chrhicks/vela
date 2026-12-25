@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Result, Schema } from 'effect'
-import { readCards } from '../frames/library.ts'
+import { readCards } from '../frames/header.ts'
 import type { HeaderValue } from '../frames/fits.ts'
 import { fieldHeightDegrees, pointingOf, PlateSolution, statsName } from '../frames/stats.ts'
 import { siteAt } from '../pointing/target.ts'

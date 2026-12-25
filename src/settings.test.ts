@@ -33,6 +33,21 @@ describe('settings', () => {
     expect(() => decodeConfig(VelaSettings, { ...minimal, feed: {} })).toThrow()
   })
 
+  it('measures and previews with bfits from the PATH when the config says nothing of it, and refuses what bfits would', () => {
+    const withBfits = (bfits: object) => () => decodeConfig(VelaSettings, { ...minimal, bfits })
+    const withPreview = (preview: object) => () => decodeConfig(VelaSettings, { ...minimal, frames: { ...minimal.frames, preview } })
+
+    expect(decodeConfig(VelaSettings, minimal).bfits).toEqual({ program: 'bfits', snr: 20, shapeSnr: 25, maxShaped: 300, saturation: 60000, threads: 8 })
+    expect(withBfits({ snr: 12.5 })().bfits).toMatchObject({ program: 'bfits', snr: 12.5, shapeSnr: 25 })
+    for (const refused of [{ snr: -1 }, { shapeSnr: -1 }, { maxShaped: 1.5 }, { saturation: 0 }, { saturation: 65536 }, { threads: 0 }, { program: '' }]) expect(withBfits(refused)).toThrow()
+    for (const refused of [{ bin: 0 }, { bin: 1.5 }, { bin: 9 }, { blackSigmas: -1 }, { targetMedian: 0 }, { targetMedian: 1 }]) expect(withPreview(refused)).toThrow()
+  })
+
+  it('takes a config that names only the ASTAP program and its star database, for solving', () => {
+    expect(decodeConfig(VelaSettings, { ...minimal, stars: { program: 'astap_cli', catalog: '/catalog' } }).stars).toEqual({ program: 'astap_cli', catalog: '/catalog', solveRadiusDegrees: 2, analyseSnr: 10, listLimit: 10000 })
+    expect(decodeConfig(VelaSettings, minimal).stars).toBeUndefined()
+  })
+
   it('has no default for where the run file is', () => {
     expect(() => decodeConfig(VelaSettings, { ...minimal, capture: {} })).toThrow()
   })
