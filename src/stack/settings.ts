@@ -10,3 +10,5 @@ export const LiveStackSettings = Schema.Struct({
 })
 
 export type LiveStackSettings = typeof LiveStackSettings.Type
+
+export const drawsWhole = (previewBin: number, accumulateBin: LiveStackSettings['accumulateBin']) => previewBin * 2 <= accumulateBin || (previewBin * 2) % accumulateBin === 0

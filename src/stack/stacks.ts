@@ -1,10 +1,10 @@
 import { join } from 'node:path'
-import { Data, Effect, type Result } from 'effect'
+import { Effect, Schema, type Result } from 'effect'
 import { operationObjects } from '../../state/entries.ts'
 import type { CropBox, CropOutside } from '../frames/crop.ts'
 import { listNight } from '../frames/library.ts'
 import type { PreviewSettings } from '../frames/preview.ts'
-import type { BfitsFailure, Drawn } from './bfits.ts'
+import { BfitsFailure, type Drawn } from './bfits.ts'
 import { makeLiveStack, type LiveStack, type StackShape } from './live-stack.ts'
 import type { LiveStackSettings } from './settings.ts'
 
@@ -26,9 +26,10 @@ export interface StacksOptions {
   readonly preview: PreviewSettings
   readonly settings: LiveStackSettings
   readonly report: (line: string) => void
+  readonly recounted: (count: StackCount) => void
 }
 
-export class StackUnavailable extends Data.TaggedError('StackUnavailable')<{ readonly night: string; readonly sequence: string; readonly cause: BfitsFailure }> {}
+export class StackUnavailable extends Schema.TaggedError<StackUnavailable>()('StackUnavailable', { night: Schema.String, sequence: Schema.String, cause: BfitsFailure }) {}
 
 export interface Stacks {
   readonly add: (frame: StackedFrame) => Effect.Effect<StackCount | undefined>
@@ -41,20 +42,21 @@ export interface Stacks {
 
 const stacked = (sequence: string | undefined): sequence is string => sequence !== undefined && !sequence.startsWith(operationObjects.test) && !sequence.startsWith(operationObjects.sweep)
 
-export function makeStacks({ keepDir, preview, settings, report }: StacksOptions): Stacks {
+export function makeStacks({ keepDir, preview, settings, report, recounted }: StacksOptions): Stacks {
   const stacks = new Map<string, LiveStack>()
+  const ending = new Set<LiveStack>()
   let night: string | undefined
   let closed = false
 
   const closeAll = Effect.suspend(() => {
-    const ending = [...stacks.values()]
+    for (const stack of stacks.values()) ending.add(stack)
 
     stacks.clear()
 
-    return Effect.forEach(ending, stack => stack.close, { concurrency: 'unbounded', discard: true })
+    return Effect.forEach(ending, stack => Effect.tap(stack.close, () => Effect.sync(() => ending.delete(stack))), { concurrency: 'unbounded', discard: true })
   })
 
-  const stackOf = (sequence: string) =>
+  const stackOf = (stackNight: string, sequence: string) =>
     Effect.gen(function* () {
       const kept = stacks.get(sequence)
 
@@ -65,6 +67,7 @@ export function makeStacks({ keepDir, preview, settings, report }: StacksOptions
         preview,
         leftOut: (path, reason) => report(`left ${path} out of the stack of ${sequence}: ${reason}`),
         failed: failure => report(`the stack of ${sequence} has to wait: ${failure.message}`),
+        recounted: tally => recounted({ night: stackNight, sequence, ...tally }),
       })
 
       stacks.set(sequence, made)
@@ -83,7 +86,7 @@ export function makeStacks({ keepDir, preview, settings, report }: StacksOptions
 
       if (closed) return undefined
 
-      const stack = yield* stackOf(sequence)
+      const stack = yield* stackOf(frameNight, sequence)
       const tally = yield* stack.add(join(keepDir, frameNight, file))
 
       return tally === undefined ? undefined : { night: frameNight, sequence, ...tally }

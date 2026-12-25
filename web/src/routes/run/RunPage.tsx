@@ -36,5 +36,5 @@ export function RunPage() {
     return <StartingView starting={starting?.target.id === run.target?.id ? starting : undefined} run={run} found={found} limits={link.firstFrames} autofocus={autofocus} frames={frames} />
   }
 
-  return <CapturingView run={liveCapturing({ run, frames, devices, guiding, now, trends, checked, stack, night: link.night, starting: starting?.target.id === run.target?.id ? starting : undefined })} />
+  return <CapturingView run={liveCapturing({ run, frames, devices, guiding, now, trends, checked, stack, night: link.night, start: link.startToken, starting: starting?.target.id === run.target?.id ? starting : undefined })} />
 }

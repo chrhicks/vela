@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
-import { Data, Effect, Schema, Semaphore } from 'effect'
+import { Effect, Schema, Semaphore } from 'effect'
 import type { CropBox } from '../frames/crop.ts'
 import type { PreviewSettings } from '../frames/preview.ts'
 import type { LiveStackSettings } from './settings.ts'
@@ -45,43 +45,45 @@ export interface Drawn {
   readonly frames: number
 }
 
-export class BfitsNotStarted extends Data.TaggedError('BfitsNotStarted')<{ readonly program: string; readonly reason: string }> {
+export class BfitsNotStarted extends Schema.TaggedError<BfitsNotStarted>()('BfitsNotStarted', { program: Schema.String, reason: Schema.String }) {
   override get message() {
     return `${this.program} could not be started: ${this.reason}`
   }
 }
 
-export class BfitsEnded extends Data.TaggedError('BfitsEnded')<{ readonly command: Command; readonly ending: string }> {
+export class BfitsEnded extends Schema.TaggedError<BfitsEnded>()('BfitsEnded', { command: Command, ending: Schema.String }) {
   override get message() {
     return `bfits ended during ${this.command}: ${this.ending}`
   }
 }
 
-export class BfitsSilent extends Data.TaggedError('BfitsSilent')<{ readonly command: Command; readonly seconds: number }> {
+export class BfitsSilent extends Schema.TaggedError<BfitsSilent>()('BfitsSilent', { command: Command, seconds: Schema.Finite }) {
   override get message() {
     return `bfits did not answer ${this.command} in ${this.seconds} s and was stopped`
   }
 }
 
-export class BfitsUnreadable extends Data.TaggedError('BfitsUnreadable')<{ readonly command: Command; readonly issue: string }> {
+export class BfitsUnreadable extends Schema.TaggedError<BfitsUnreadable>()('BfitsUnreadable', { command: Command, issue: Schema.String }) {
   override get message() {
     return `the answer of bfits to ${this.command} could not be read, and it was stopped: ${this.issue}`
   }
 }
 
-export class BfitsRefused extends Data.TaggedError('BfitsRefused')<{ readonly command: Command; readonly error: (typeof Refusal.Type)['error']; readonly reason: string }> {
+export class BfitsRefused extends Schema.TaggedError<BfitsRefused>()('BfitsRefused', { command: Command, error: Refusal.fields.error, reason: Schema.String }) {
   override get message() {
     return `bfits refused ${this.command}: ${this.error}, ${this.reason}`
   }
 }
 
-export class PictureUnread extends Data.TaggedError('PictureUnread')<{ readonly command: Command; readonly reason: string }> {
+export class PictureUnread extends Schema.TaggedError<PictureUnread>()('PictureUnread', { command: Command, reason: Schema.String }) {
   override get message() {
     return `the picture bfits drew for ${this.command} could not be read: ${this.reason}`
   }
 }
 
-export type BfitsFailure = BfitsNotStarted | BfitsEnded | BfitsSilent | BfitsUnreadable | BfitsRefused | PictureUnread
+export const BfitsFailure = Schema.Union([BfitsNotStarted, BfitsEnded, BfitsSilent, BfitsUnreadable, BfitsRefused, PictureUnread])
+
+export type BfitsFailure = typeof BfitsFailure.Type
 
 export interface Livestack {
   readonly running: () => boolean

@@ -12,6 +12,7 @@ export interface Beat {
 }
 
 export interface Link {
+  readonly startToken: StartToken | undefined
   readonly status: 'connecting' | 'open' | 'lost'
   readonly beat: Beat | undefined
   readonly limits: LinkLimits | undefined
@@ -24,12 +25,11 @@ export interface Link {
 }
 
 interface Store {
-  readonly startToken: StartToken | undefined
   readonly rig: RigState
   readonly link: Link
 }
 
-let store: Store = { startToken: undefined, rig: emptyRig, link: { status: 'connecting', beat: undefined, limits: undefined, night: undefined, launch: undefined, picker: undefined, controls: undefined, firstFrames: undefined, openedAt: Date.now() } }
+let store: Store = { rig: emptyRig, link: { startToken: undefined, status: 'connecting', beat: undefined, limits: undefined, night: undefined, launch: undefined, picker: undefined, controls: undefined, firstFrames: undefined, openedAt: Date.now() } }
 
 const changeListeners = new Set<() => void>()
 
@@ -47,9 +47,9 @@ const applyFeedEvent = (event: FeedEvent): Effect.Effect<void> =>
   Match.valueTags(event, {
     State: ({ bootstrap, receivedAt }) =>
       Effect.suspend(() =>
-        store.startToken !== undefined && store.startToken !== bootstrap.token
+        store.link.startToken !== undefined && store.link.startToken !== bootstrap.token
           ? reloadPage
-          : updateStore(current => ({ startToken: bootstrap.token, rig: bootstrap.state, link: { ...current.link, status: 'open', limits: bootstrap.limits, night: bootstrap.night, launch: bootstrap.launch, picker: bootstrap.picker, controls: bootstrap.controls, firstFrames: bootstrap.firstFrames, beat: { at: bootstrap.at, receivedAt } } })),
+          : updateStore(current => ({ rig: bootstrap.state, link: { ...current.link, startToken: bootstrap.token, status: 'open', limits: bootstrap.limits, night: bootstrap.night, launch: bootstrap.launch, picker: bootstrap.picker, controls: bootstrap.controls, firstFrames: bootstrap.firstFrames, beat: { at: bootstrap.at, receivedAt } } })),
       ),
     Entry: ({ entry }) =>
       Effect.suspend(() => Effect.fromResult(advance(store.rig, entry))).pipe(

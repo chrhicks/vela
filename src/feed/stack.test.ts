@@ -1,8 +1,8 @@
 import { Context, Effect, Result } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { describe, expect, it } from 'vitest'
-import { NightName } from '../../state/entries.ts'
-import { stackCropPath, stackPicturePath, stackShapePath } from '../../state/stack.ts'
+import { NightName, StartToken } from '../../state/entries.ts'
+import { stackCropAddress, stackCropPath, stackPictureAddress, stackPicturePath, stackShapeAddress, stackShapePath } from '../../state/stack.ts'
 import { CropOutside, isInside } from '../frames/crop.ts'
 import { BfitsNotStarted } from '../stack/bfits.ts'
 import { StackUnavailable } from '../stack/stacks.ts'
@@ -51,6 +51,15 @@ describe("the night's stack at full size", () => {
 
     expect([answer.status, answer.type, [...answer.bytes]]).toEqual([200, 'image/png', [...png]])
     expect((await get(StackPictureRoute, `${stackPicturePath}?night=${night}&sequence=NGC-7635_light&frames=3`)).status).toBe(500)
+  })
+
+  it('answers the addresses the page asks', async () => {
+    const stack = { night, sequence: 'M-33_light', frames: 3 }
+    const start = StartToken.make('1794500000000')
+
+    expect((await get(StackShapeRoute, stackShapeAddress(stack, start))).status).toBe(200)
+    expect((await get(StackPictureRoute, stackPictureAddress(stack, start))).status).toBe(200)
+    expect((await get(StackCropRoute, stackCropAddress(stack, start, { x: 0, y: 0, width: 10, height: 6 }))).status).toBe(200)
   })
 
   it('says 400 to a box outside the stack or with no numbers, and 404 to a target not stacked', async () => {

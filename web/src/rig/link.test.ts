@@ -5,6 +5,7 @@ import type { Link } from './store.ts'
 const limits = { heartbeatSeconds: 5, lostAfterSeconds: 15, rigSilentAfterSeconds: 10 }
 
 const open = (beatAt: number): Link => ({
+  startToken: undefined,
   status: 'open',
   beat: { at: beatAt, receivedAt: beatAt },
   limits,

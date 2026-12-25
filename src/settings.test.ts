@@ -40,6 +40,15 @@ describe('settings', () => {
     expect(() => decodeConfig(VelaSettings, { ...minimal, liveStack: { threads: 0 } })).toThrow()
   })
 
+  it('takes a preview bin bfits can draw the whole stack with, and refuses the rest', () => {
+    const withBins = (bin: number, accumulateBin: number) => () => decodeConfig(VelaSettings, { ...minimal, frames: { ...minimal.frames, preview: { bin } }, liveStack: { accumulateBin } })
+
+    for (const bin of [1, 2, 3, 8]) expect(withBins(bin, 1)().frames.preview.bin).toBe(bin)
+    for (const bin of [1, 2, 4, 6, 8]) expect(withBins(bin, 4)().frames.preview.bin).toBe(bin)
+    for (const bin of [0, 1.5, 9]) expect(withBins(bin, 1)).toThrow()
+    for (const bin of [3, 5, 7]) expect(withBins(bin, 4)).toThrow('twice the preview bin must be a multiple of accumulateBin')
+  })
+
   it('has no default for where the run file is', () => {
     expect(() => decodeConfig(VelaSettings, { ...minimal, capture: {} })).toThrow()
   })

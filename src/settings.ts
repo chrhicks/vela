@@ -7,7 +7,7 @@ import { SurveyConfig } from './sky/survey.ts'
 import { ReviewSettings } from './review/settings.ts'
 import { SweepSettings } from './sweep/settings.ts'
 import { ForecastSettings } from './forecast/settings.ts'
-import { LiveStackSettings } from './stack/settings.ts'
+import { drawsWhole, LiveStackSettings } from './stack/settings.ts'
 
 export const FrameSettings = Schema.Struct({
   rig: described("The rig's id on the entries Vela publishes, the same id the rig program's entries carry", Schema.String, 'fra-cria'),
@@ -46,8 +46,8 @@ export const FrameSettings = Schema.Struct({
     'How the preview of a frame is made',
     Schema.Struct({
       bin: described(
-        'Superpixels averaged into one preview pixel, each side',
-        Schema.Number,
+        'Superpixels averaged into one pixel of a preview or of the whole live stack, each side, from 1 to 8',
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
         2,
       ),
       blackSigmas: described('Where each colour is cut to black, in noise spreads (1.4826 times the median absolute deviation) below its median', Schema.Number, 2.8),
@@ -364,6 +364,12 @@ export const VelaSettings = Schema.Struct({
     Schema.Number,
     2048,
   ),
-})
+}).check(
+  Schema.makeFilter(({ frames, liveStack }) =>
+    drawsWhole(frames.preview.bin, liveStack.accumulateBin)
+      ? undefined
+      : { path: ['frames', 'preview', 'bin'], issue: `bfits cannot draw a whole stack kept at liveStack.accumulateBin ${liveStack.accumulateBin} with this preview bin: twice the preview bin must be a multiple of accumulateBin, or no more than it` },
+  ),
+)
 
 export type VelaSettings = typeof VelaSettings.Type

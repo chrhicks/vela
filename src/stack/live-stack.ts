@@ -15,6 +15,7 @@ export interface StackTally {
 export interface LiveStackOptions extends LivestackOptions {
   readonly leftOut: (path: string, reason: string) => void
   readonly failed: (failure: BfitsFailure) => void
+  readonly recounted: (tally: StackTally) => void
 }
 
 export interface LiveStack {
@@ -88,12 +89,22 @@ export const makeLiveStack = (options: LiveStackOptions): Effect.Effect<LiveStac
       }
     })
 
+    const tally = (): StackTally => ({ frames: counted.frames, leftOut: counted.leftOut + lost.size })
+
+    const changeSince = (before: StackTally) => {
+      const now = tally()
+
+      return now.frames === before.frames && now.leftOut === before.leftOut ? undefined : now
+    }
+
     const alone = <Answer, Failure>(work: Effect.Effect<Answer, Failure>) => oneAtATime.withPermits(1)(Effect.uninterruptible(Effect.suspend(() => (closed ? Effect.succeed(undefined) : work))))
 
     const add = (path: string) =>
       alone(
         Effect.gen(function* () {
           if (settled.has(path) || untried.has(path) || lost.has(path)) return undefined
+
+          const before = tally()
 
           untried.add(path)
 
@@ -103,16 +114,28 @@ export const makeLiveStack = (options: LiveStackOptions): Effect.Effect<LiveStac
 
           if (settled.size === 0 && lost.size === 0 && untried.size === 0) yield* endSession
 
-          return settled.has(path) || lost.has(path) ? { frames: counted.frames, leftOut: counted.leftOut + lost.size } : undefined
+          return changeSince(before)
         }),
       )
 
     const withFrames = <Answer>(ask: (live: Livestack) => Effect.Effect<Answer, BfitsFailure>) =>
       alone(
-        Effect.gen(function* () {
-          yield* tryUntried
+        Effect.suspend(() => {
+          const before = tally()
 
-          return counted.frames === 0 ? undefined : yield* ask(yield* running)
+          return Effect.gen(function* () {
+            yield* tryUntried
+
+            return counted.frames === 0 ? undefined : yield* ask(yield* running)
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                const changed = changeSince(before)
+
+                if (changed !== undefined) options.recounted(changed)
+              }),
+            ),
+          )
         }),
       )
 

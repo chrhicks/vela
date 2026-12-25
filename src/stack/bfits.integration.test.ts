@@ -47,7 +47,7 @@ describe.skipIf(!installed)('the live stack with the installed bfits', () => {
 
     for (const [file, bytes] of files) await writeFile(join(folder, night, file), bytes)
 
-    const stacks = makeStacks({ keepDir: folder, preview, settings: { ...settings, accumulateBin }, report: () => undefined })
+    const stacks = makeStacks({ keepDir: folder, preview, settings: { ...settings, accumulateBin }, report: () => undefined, recounted: () => undefined })
     const counts = []
 
     for (const [file] of files) counts.push(await Effect.runPromise(stacks.add({ night, file, sequence })))

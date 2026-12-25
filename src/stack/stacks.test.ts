@@ -6,7 +6,7 @@ import { Effect, Fiber, Result } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openLivestack } from './bfits.ts'
 import type { LiveStackSettings } from './settings.ts'
-import { makeStacks, type Stacks } from './stacks.ts'
+import { makeStacks, type StackCount, type Stacks } from './stacks.ts'
 
 const fake = fileURLToPath(new URL('../testing/fake-bfits.ts', import.meta.url))
 const preview = { bin: 2, blackSigmas: 2.8, targetMedian: 0.25 }
@@ -18,6 +18,7 @@ const box = { x: 2, y: 1, width: 10, height: 6 }
 let folder = ''
 let temporary = ''
 let reports: string[] = []
+let recounts: StackCount[] = []
 let made: Stacks[] = []
 
 const settings = (): LiveStackSettings => ({ program: join(folder, 'bfits'), accumulateBin: 2, threads: 3, maxRmsPixels: 0.4, requestTimeoutSeconds: 2 })
@@ -44,7 +45,7 @@ async function install(script: string) {
 const installFake = () => install(`exec '${process.execPath}' '${fake}' '${join(folder, 'log')}' "$@"`)
 
 function stacks(requestTimeoutSeconds = 2) {
-  const all = makeStacks({ keepDir: join(folder, 'kept'), preview, settings: { ...settings(), requestTimeoutSeconds }, report: line => void reports.push(line) })
+  const all = makeStacks({ keepDir: join(folder, 'kept'), preview, settings: { ...settings(), requestTimeoutSeconds }, report: line => void reports.push(line), recounted: count => void recounts.push(count) })
 
   made.push(all)
 
@@ -59,6 +60,7 @@ beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'vela-stacks-test-'))
   temporary = join(folder, 'tmp')
   reports = []
+  recounts = []
   made = []
   await mkdir(temporary)
   vi.stubEnv('TMPDIR', temporary)
@@ -191,6 +193,33 @@ describe('the stacks of a night', () => {
     expect(await kept.take('light_002.fits')).toBeUndefined()
     expect(await kept.whole()).toBeUndefined()
     expect(await starts()).toHaveLength(1)
+  })
+
+  it('makes every closer wait until bfits is gone', async () => {
+    const kept = stacks()
+
+    await kept.take('light_001.fits')
+
+    const first = Effect.runPromise(kept.close())
+
+    await Effect.runPromise(kept.close())
+    expect((await starts()).map(isRunning)).toEqual([false])
+    expect(await readdir(temporary)).toEqual([])
+    await first
+  })
+
+  it('tells of the new count when frames that waited are stacked by someone looking', async () => {
+    const kept = stacks()
+
+    await rm(join(folder, 'bfits'))
+    await kept.take('light_001.fits')
+    await kept.take('cloudy_001.fits')
+    await installFake()
+    expect(await kept.whole()).toEqual(['picture of 1 at bin 2', 1])
+    await kept.whole()
+    expect(recounts).toEqual([{ night, sequence, frames: 1, leftOut: 1 }])
+    expect(await kept.take('light_002.fits')).toEqual({ night, sequence, frames: 2, leftOut: 1 })
+    expect(recounts).toHaveLength(1)
   })
 
   it('starts bfits again with the same frames in the same order after it was killed', async () => {
