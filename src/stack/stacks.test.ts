@@ -21,7 +21,9 @@ let reports: string[] = []
 let recounts: StackCount[] = []
 let made: Stacks[] = []
 
-const settings = (): LiveStackSettings => ({ program: join(folder, 'bfits'), accumulateBin: 2, threads: 3, maxRmsPixels: 0.4, requestTimeoutSeconds: 2 })
+const program = () => join(folder, 'bfits')
+
+const settings = (): LiveStackSettings => ({ accumulateBin: 2, threads: 3, maxRmsPixels: 0.4, requestTimeoutSeconds: 2 })
 
 const log = () => readFile(join(folder, 'log'), 'utf8').then(text => text.trimEnd().split('\n'), () => [])
 
@@ -45,7 +47,7 @@ async function install(script: string) {
 const installFake = () => install(`exec '${process.execPath}' '${fake}' '${join(folder, 'log')}' "$@"`)
 
 function stacks(requestTimeoutSeconds = 2) {
-  const all = makeStacks({ keepDir: join(folder, 'kept'), preview, settings: { ...settings(), requestTimeoutSeconds }, report: line => void reports.push(line), recounted: count => void recounts.push(count) })
+  const all = makeStacks({ keepDir: join(folder, 'kept'), preview, program: program(), settings: { ...settings(), requestTimeoutSeconds }, report: line => void reports.push(line), recounted: count => void recounts.push(count) })
 
   made.push(all)
 
@@ -300,7 +302,7 @@ describe('the bfits client', () => {
     const failing = (path: string) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          const livestack = yield* openLivestack({ settings: { ...settings(), requestTimeoutSeconds: 0.5 }, preview })
+          const livestack = yield* openLivestack({ program: program(), settings: { ...settings(), requestTimeoutSeconds: 0.5 }, preview })
           const failure = yield* Effect.flip(livestack.add(path))
           const after = yield* Effect.flip(livestack.status)
 

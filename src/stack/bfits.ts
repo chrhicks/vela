@@ -8,6 +8,7 @@ import type { Readable, Writable } from 'node:stream'
 import { Effect, Schema, Semaphore } from 'effect'
 import type { CropBox } from '../frames/crop.ts'
 import type { PreviewSettings } from '../frames/preview.ts'
+import { reasonOf } from '../frames/reason.ts'
 import type { LiveStackSettings } from './settings.ts'
 
 const Command = Schema.Literals(['add', 'picture', 'crop', 'status'])
@@ -95,18 +96,17 @@ export interface Livestack {
 }
 
 export interface LivestackOptions {
+  readonly program: string
   readonly settings: LiveStackSettings
   readonly preview: PreviewSettings
 }
 
 type Child = ChildProcessByStdio<Writable, Readable, null>
 
-const reasonOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
-
-const start = ({ settings, preview }: LivestackOptions) =>
+const start = ({ program, settings, preview }: LivestackOptions) =>
   Effect.callback<Child, BfitsNotStarted>(resume => {
     const child = spawn(
-      settings.program,
+      program,
       [
         'livestack',
         'serve',
@@ -125,7 +125,7 @@ const start = ({ settings, preview }: LivestackOptions) =>
     )
 
     child.once('spawn', () => resume(Effect.succeed(child)))
-    child.once('error', error => resume(Effect.fail(new BfitsNotStarted({ program: settings.program, reason: error.message }))))
+    child.once('error', error => resume(Effect.fail(new BfitsNotStarted({ program, reason: error.message }))))
   })
 
 interface Waiting {
@@ -187,7 +187,7 @@ export const openLivestack = (options: LivestackOptions): Effect.Effect<Livestac
     const oneAtATime = yield* Semaphore.make(1)
     const folder = yield* Effect.tryPromise({
       try: () => mkdtemp(join(tmpdir(), 'vela-stack-')),
-      catch: cause => new BfitsNotStarted({ program: options.settings.program, reason: `no folder for its pictures: ${reasonOf(cause)}` }),
+      catch: cause => new BfitsNotStarted({ program: options.program, reason: `no folder for its pictures: ${reasonOf(cause)}` }),
     })
     const removed = (path: string) => Effect.promise(() => rm(path, { recursive: true, force: true }).catch((cause: unknown) => console.error(`vela: could not remove ${path}: ${reasonOf(cause)}`)))
     const { say, stop, running, kill } = converse(yield* start(options).pipe(Effect.tapError(() => removed(folder))), options.settings.requestTimeoutSeconds * 1000)

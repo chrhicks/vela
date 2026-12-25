@@ -24,6 +24,7 @@ export interface StackCount {
 export interface StacksOptions {
   readonly keepDir: string
   readonly preview: PreviewSettings
+  readonly program: string
   readonly settings: LiveStackSettings
   readonly report: (line: string) => void
   readonly recounted: (count: StackCount) => void
@@ -42,7 +43,7 @@ export interface Stacks {
 
 const stacked = (sequence: string | undefined): sequence is string => sequence !== undefined && !sequence.startsWith(operationObjects.test) && !sequence.startsWith(operationObjects.sweep)
 
-export function makeStacks({ keepDir, preview, settings, report, recounted }: StacksOptions): Stacks {
+export function makeStacks({ keepDir, preview, program, settings, report, recounted }: StacksOptions): Stacks {
   const stacks = new Map<string, LiveStack>()
   const ending = new Set<LiveStack>()
   let night: string | undefined
@@ -63,6 +64,7 @@ export function makeStacks({ keepDir, preview, settings, report, recounted }: St
       if (kept !== undefined) return kept
 
       const made = yield* makeLiveStack({
+        program,
         settings,
         preview,
         leftOut: (path, reason) => report(`left ${path} out of the stack of ${sequence}: ${reason}`),

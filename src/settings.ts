@@ -329,7 +329,7 @@ export const VelaSettings = Schema.Struct({
     { tilesDir: '/mnt/storage/vela/sky/dss-colour-7', address: 'https://skies.esac.esa.int/DSSColor', order: 7, downloads: 4 },
   ),
   align: described('Settings for polar alignment', AlignSettings, {}),
-  bfits: described('Measuring each kept frame (its sky level and noise, and the stars of a light frame) and drawing its preview, with bfits', BfitsSettings, {}),
+  bfits: described('The bfits program, and how it measures each kept frame (its sky level and noise, and the stars of a light frame) and draws its preview', BfitsSettings, {}),
   stars: Schema.optionalKey(StarSettings.annotate({ description: 'Plate solving the kept light frames, and listing the stars of the horizon sweep frames, with ASTAP. Without it, no kept frame is solved' })),
   autofocus: described('Settings for autofocus', AutofocusSettings, {}),
   launch: described('What the launch steps start on a tap: alignment, and autofocus after the filter answer', LaunchSettings, {}),
@@ -344,7 +344,7 @@ export const VelaSettings = Schema.Struct({
   forecast: described('The cloud forecast for the site the mount reports, from the National Weather Service and Open-Meteo', ForecastSettings, {}),
   sweep: described('The horizon sweep: the columns, steps and limits of its path', SweepSettings, {}),
   start: described('Starting a target from the picker: home, stop guiding, slew and centre, autofocus, guiding, then the run', StartRoutineSettings, {}),
-  liveStack: described("The live stack of each target's light frames, kept by bfits while the night goes on", LiveStackSettings, {}),
+  liveStack: described("The live stack of each target's light frames, kept by the program in bfits.program while the night goes on", LiveStackSettings, {}),
   streamViewer: Schema.optionalKey(
     Schema.NonEmptyString.annotate({
       description: "The address of Cria's stream viewer, which shows the raw INDI wire. The Activity view links to it; without it, there is no link",

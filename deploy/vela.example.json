@@ -27,7 +27,6 @@
     "threads": 8
   },
   "liveStack": {
-    "program": "bfits",
     "accumulateBin": 1,
     "threads": 8,
     "maxRmsPixels": 0.5,

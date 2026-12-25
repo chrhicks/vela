@@ -49,10 +49,15 @@ describe('settings', () => {
   })
 
   it('stacks at full size with bfits from the PATH when the config says nothing of the live stack, and takes only bins bfits has', () => {
-    expect(decodeConfig(VelaSettings, minimal).liveStack).toEqual({ program: 'bfits', accumulateBin: 1, threads: 8, maxRmsPixels: 0.5, requestTimeoutSeconds: 30 })
-    expect(decodeConfig(VelaSettings, { ...minimal, liveStack: { accumulateBin: 4 } }).liveStack).toMatchObject({ program: 'bfits', accumulateBin: 4, threads: 8 })
+    expect(decodeConfig(VelaSettings, minimal).liveStack).toEqual({ accumulateBin: 1, threads: 8, maxRmsPixels: 0.5, requestTimeoutSeconds: 30 })
+    expect(decodeConfig(VelaSettings, { ...minimal, liveStack: { accumulateBin: 4 } }).liveStack).toMatchObject({ accumulateBin: 4, threads: 8 })
     expect(() => decodeConfig(VelaSettings, { ...minimal, liveStack: { accumulateBin: 3 } })).toThrow()
     expect(() => decodeConfig(VelaSettings, { ...minimal, liveStack: { threads: 0 } })).toThrow()
+  })
+
+  it('names the bfits program once, for the frames and the live stack', () => {
+    expect(decodeConfig(VelaSettings, { ...minimal, bfits: { program: '/opt/bfits' }, liveStack: { accumulateBin: 2 } })).toMatchObject({ bfits: { program: '/opt/bfits' }, liveStack: { accumulateBin: 2 } })
+    expect(() => decodeConfig(VelaSettings, { ...minimal, liveStack: { program: '/opt/bfits' } })).toThrow('program')
   })
 
   it('takes a preview bin bfits can draw the whole stack with, and refuses the rest', () => {

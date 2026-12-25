@@ -265,7 +265,7 @@ const unmeasured = (error: { readonly message: string }) => Effect.sync(() => co
 const publishStack = (count: StackCount | undefined) => {
   if (count !== undefined) publishEntry(stream.vela('stack'), 'vela.stack', `${count.sequence}:${count.frames}:${count.leftOut}`, { ...count })
 }
-const stacks = makeStacks({ keepDir: frames.keepDir, preview: frames.preview, settings: settings.liveStack, report: line => console.error(`vela: ${line}`), recounted: publishStack })
+const stacks = makeStacks({ keepDir: frames.keepDir, preview: frames.preview, program: settings.bfits.program, settings: settings.liveStack, report: line => console.error(`vela: ${line}`), recounted: publishStack })
 const review = makeReview({
   settings: settings.review,
   reviewer: makeReviewer(settings.review, anthropicMessages()),
