@@ -26,6 +26,10 @@
     "saturation": 60000,
     "threads": 8
   },
+  "stars": {
+    "catalog": "/home/example/star-catalogue",
+    "solveRadiusDegrees": 2
+  },
   "liveStack": {
     "accumulateBin": 1,
     "threads": 8,

@@ -80,9 +80,9 @@ export async function extractStars(program: string, path: string, snr: number, l
 }
 
 export const measureWithAstap =
-  (stars: Pick<StarSettings, 'program' | 'analyseSnr' | 'listLimit'>, grid: { readonly columns: number; readonly rows: number }): MeasureFile =>
+  (program: string, stars: Pick<StarSettings, 'analyseSnr' | 'listLimit'>, grid: { readonly columns: number; readonly rows: number }): MeasureFile =>
   async path => {
-    const [listed, fits] = await Promise.all([extractStars(stars.program, path, stars.analyseSnr, stars.listLimit), readFile(path).then(readFits)])
+    const [listed, fits] = await Promise.all([extractStars(program, path, stars.analyseSnr, stars.listLimit), readFile(path).then(readFits)])
     const size = { width: fits.width, height: fits.height }
 
     return { size, counts: countStars(listed, size, grid), levels: cellLevels(fits.pixels, size, grid), headerScale: arcsecPerPixel(fits.header) ?? undefined, site: siteOf(fits.header) }

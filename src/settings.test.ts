@@ -43,9 +43,14 @@ describe('settings', () => {
     for (const refused of [{ bin: 0 }, { bin: 1.5 }, { bin: 9 }, { blackSigmas: -1 }, { targetMedian: 0 }, { targetMedian: 1 }]) expect(withPreview(refused)).toThrow()
   })
 
-  it('takes a config that names only the ASTAP program and its star database, for solving', () => {
-    expect(decodeConfig(VelaSettings, { ...minimal, stars: { program: 'astap_cli', catalog: '/catalog' } }).stars).toEqual({ program: 'astap_cli', catalog: '/catalog', solveRadiusDegrees: 2, analyseSnr: 10, listLimit: 10000 })
+  it('solves with only a star catalogue named, still takes a program for the sweep, and refuses a radius bfits would', () => {
+    const withStars = (stars: object) => () => decodeConfig(VelaSettings, { ...minimal, stars }).stars
+    const solving = { catalog: '/catalog', solveRadiusDegrees: 2, analyseSnr: 10, listLimit: 10000 }
+
+    expect(withStars({ catalog: '/catalog' })()).toEqual(solving)
+    expect(withStars({ program: 'astap_cli', catalog: '/catalog' })()).toEqual({ program: 'astap_cli', ...solving })
     expect(decodeConfig(VelaSettings, minimal).stars).toBeUndefined()
+    for (const solveRadiusDegrees of [0, -1, 181]) expect(withStars({ solveRadiusDegrees })).toThrow()
   })
 
   it('stacks at full size with bfits from the PATH when the config says nothing of the live stack, and takes only bins bfits has', () => {

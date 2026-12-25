@@ -7,7 +7,7 @@ import type { PreviewSettings } from './preview.ts'
 import { reasonOf } from './reason.ts'
 import type { BfitsSettings } from './settings.ts'
 
-const Command = Schema.Literals(['analyze', 'preview'])
+const Command = Schema.Literals(['analyze', 'preview', 'solve'])
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
@@ -50,14 +50,15 @@ export interface BfitsRun {
   readonly command: typeof Command.Type
   readonly path: string
   readonly options: ReadonlyArray<string>
+  readonly answerExitCodes?: ReadonlyArray<number>
 }
 
 export type RunBfits = (run: BfitsRun) => Effect.Effect<string, BfitsFailed>
 
-export const runBfits: RunBfits = ({ program, command, path, options }) =>
+export const runBfits: RunBfits = ({ program, command, path, options, answerExitCodes = [] }) =>
   Effect.callback((resume, signal) => {
     execFile(program, [command, path, ...options], { signal }, (error, stdout, stderr) =>
-      resume(error === null ? Effect.succeed(stdout) : Effect.fail(new BfitsFailed({ program, command, path, reason: stderr.trim() || error.message }))),
+      resume(error === null || answerExitCodes.some(code => code === error.code) ? Effect.succeed(stdout) : Effect.fail(new BfitsFailed({ program, command, path, reason: stderr.trim() || error.message }))),
     )
   })
 

@@ -1,4 +1,4 @@
-import type { PlateSolution } from '../frames/stats.ts'
+import type { PlateSolution } from '../frames/solve.ts'
 
 const radians = Math.PI / 180
 

@@ -157,7 +157,7 @@ describe('extracting the stars of a kept frame', () => {
 
     await writeFile(kept, syntheticFits({ width: 800, height: 600, pixel: (x, y) => (y < 300 ? 100 : 700), extra: { SCALE: 1.94 } }))
 
-    const measured = await measureWithAstap({ program, analyseSnr: 10, listLimit: 10000 }, { columns: 8, rows: 6 })(kept)
+    const measured = await measureWithAstap(program, { analyseSnr: 10, listLimit: 10000 }, { columns: 8, rows: 6 })(kept)
 
     expect(measured.size).toEqual(size)
     expect(measured.counts[0]).toBe(2)

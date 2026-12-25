@@ -5,12 +5,15 @@ import { join } from 'node:path'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { decodeConfig } from '../config.ts'
+import { toSky } from '../stack/tan.ts'
 import { decodePng } from '../testing/png.ts'
-import { starField } from '../testing/stars.ts'
+import { writeStarCatalogue } from '../testing/star-catalogue.ts'
+import { starField, starsOf } from '../testing/stars.ts'
 import { makeAnalyze, makeDrawPreview } from './bfits.ts'
 import { makePreviews } from './library.ts'
 import { makePreviewRgb } from './preview.ts'
 import { BfitsSettings } from './settings.ts'
+import { makeSolve, type PlateSolution, type SolveFailure } from './solve.ts'
 import { makeFrameStats } from './stats.ts'
 
 const settings = decodeConfig(BfitsSettings, {})
@@ -42,7 +45,7 @@ async function keep(file: string, bytes: Buffer) {
 }
 
 describe.skipIf(!installed)('kept frames with the installed bfits', () => {
-  const measure = makeFrameStats({ stars: undefined, analyze: makeAnalyze(settings), solve: () => Promise.resolve(''), unsolved: () => undefined })
+  const measure = makeFrameStats({ analyze: makeAnalyze(settings), solve: undefined, unsolved: () => undefined })
 
   it('counts and sizes the stars of a light frame, and measures its sky and noise', async () => {
     const stats = await Effect.runPromise(measure(await keep('light_001.fits', starField({ ...field, imageType: 'Light Frame' }))))
@@ -85,5 +88,67 @@ describe.skipIf(!installed)('kept frames with the installed bfits', () => {
     expect(await readFile(path)).toEqual(bytes)
     expect((await readdir(join(folder, night))).sort()).toEqual(['light_001.fits', 'light_001.fits.json', 'light_001.fits.png'])
     expect(await readdir(join(folder, 'tmp'))).toEqual([])
+  })
+})
+
+describe.skipIf(!installed)('solving with the installed bfits and a made-up star catalogue', () => {
+  const arcsecPerPixel = 30
+  const turn = (25 * Math.PI) / 180
+  const scale = arcsecPerPixel / 3600
+  const truth: PlateSolution = {
+    centre: { raDegrees: 150, decDegrees: -20 },
+    referencePixel: [(field.width + 1) / 2, (field.height + 1) / 2],
+    matrix: [
+      [-scale * Math.cos(turn), scale * Math.sin(turn)],
+      [scale * Math.sin(turn), scale * Math.cos(turn)],
+    ],
+  }
+  const optics = { XPIXSZ: 30, YPIXSZ: 30, FOCALLEN: 206.265 }
+  const pointing = { RA: 150.4, DEC: -20.3 }
+  const separation = (a: PlateSolution['centre'], b: PlateSolution['centre']) => Math.hypot((a.raDegrees - b.raDegrees) * Math.cos((b.decDegrees * Math.PI) / 180), a.decDegrees - b.decDegrees) * 3600
+
+  async function solving(catalogStars: 'field' | 'missing') {
+    const catalog = join(folder, 'catalogue')
+    const failures: SolveFailure[] = []
+
+    if (catalogStars === 'field') {
+      await writeStarCatalogue(catalog, starsOf(field).map(({ x, y, peak }) => ({ ...toSky(truth, { x: x + 1, y: y + 1 }), magnitude: 12 - 2.5 * Math.log10(peak / 4000) })))
+    }
+
+    return { failures, measure: makeFrameStats({ analyze: makeAnalyze(settings), solve: makeSolve(settings, { catalog, solveRadiusDegrees: 2 }), unsolved: failure => void failures.push(failure) }) }
+  }
+
+  it('finds where a light frame points, as the linear solution the rest of Vela reads, and writes nothing', async () => {
+    const { failures, measure } = await solving('field')
+    const path = await keep('light_001.fits', starField({ ...field, imageType: 'Light Frame', extra: { ...pointing, ...optics } }))
+    const { centre, solution } = await Effect.runPromise(measure(path))
+
+    expect(failures).toEqual([])
+    expect(solution).not.toBeNull()
+
+    const solved = solution ?? truth
+
+    expect(solution?.centre).toEqual(centre)
+    for (const pixel of [{ x: 1, y: 1 }, { x: field.width, y: 1 }, { x: 320.5, y: 240.5 }, { x: 1, y: field.height }, { x: field.width, y: field.height }]) {
+      expect(separation(toSky(solved, pixel), toSky(truth, pixel))).toBeLessThan(arcsecPerPixel / 2)
+    }
+    expect((await readdir(join(folder, night))).sort()).toEqual(['light_001.fits', 'light_001.fits.json'])
+    expect(await readdir(join(folder, 'tmp'))).toEqual([])
+  })
+
+  it('keeps the measurements of a frame that points outside the search radius, and of one it has no catalogue for', async () => {
+    const elsewhere = await keep('light_002.fits', starField({ ...field, imageType: 'Light Frame', extra: { RA: 40, DEC: 50, ...optics } }))
+    const found = await solving('field')
+    const stats = await Effect.runPromise(found.measure(elsewhere))
+
+    expect(stats).toMatchObject({ centre: null, solution: null, sky: 500 })
+    expect(found.failures).toMatchObject([{ _tag: 'PositionNotFound', path: elsewhere, reason: 'noMatch' }])
+
+    await rm(join(folder, 'catalogue'), { recursive: true })
+
+    const missing = await solving('missing')
+
+    expect(await Effect.runPromise(missing.measure(elsewhere))).toEqual(stats)
+    expect(missing.failures).toMatchObject([{ _tag: 'SolveFailed', path: elsewhere, reason: 'bfits: the --catalog folder does not exist' }])
   })
 })

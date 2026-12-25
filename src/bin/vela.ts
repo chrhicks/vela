@@ -21,7 +21,8 @@ import { frameDetail, listNight, makeDeveloped, makePreviews } from '../frames/l
 import { makePreviewRgb } from '../frames/preview.ts'
 import { nightOf } from '../frames/night.ts'
 import { makeSsh } from '../frames/ssh.ts'
-import { makeFrameStats, solveFrame } from '../frames/stats.ts'
+import { makeSolve } from '../frames/solve.ts'
+import { makeFrameStats } from '../frames/stats.ts'
 import { makeStacks, type StackCount } from '../stack/stacks.ts'
 import { makePointing } from '../pointing/pointing.ts'
 import { knownSiteOf, meridianLimitDegreesOf, siteOf } from '../pointing/target.ts'
@@ -261,7 +262,7 @@ const page = makePage({
   copies: { left: () => keeper.left(), again: () => void keeper.requestScan() },
 })
 
-const measureStats = makeFrameStats({ stars: settings.stars, analyze: makeAnalyze(settings.bfits), solve: solveFrame, unsolved: error => console.error(`vela: ${error.message}`) })
+const measureStats = makeFrameStats({ analyze: makeAnalyze(settings.bfits), solve: makeSolve(settings.bfits, settings.stars), unsolved: failure => console.error(`vela: ${failure.message}`) })
 const publishStack = (count: StackCount | undefined) => {
   if (count !== undefined) publishEntry(stream.vela('stack'), 'vela.stack', `${count.sequence}:${count.frames}:${count.leftOut}`, { ...count })
 }

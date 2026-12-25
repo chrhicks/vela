@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PlateSolution } from '../frames/stats.ts'
+import type { PlateSolution } from '../frames/solve.ts'
 import { toPixel, toSky } from './tan.ts'
 
 const m33: PlateSolution = {

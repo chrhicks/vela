@@ -5,7 +5,8 @@ import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { syntheticFits } from '../testing/fits.ts'
 import { BfitsFailed } from './bfits.ts'
-import { arcsecPerPixel, fieldHeightDegrees, makeFrameStats, readSolution, readStarList, saveStats, statsName, type Solve } from './stats.ts'
+import { PositionNotFound, SolveFailed, type FrameToSolve, type PlateSolution, type Solve } from './solve.ts'
+import { arcsecPerPixel, fieldHeightDegrees, makeFrameStats, readStarList, saveStats, statsName } from './stats.ts'
 
 let directory = ''
 
@@ -17,19 +18,22 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true })
 })
 
-const stars = { program: 'astap_cli', catalog: '/catalog', solveRadiusDegrees: 2 }
 const light = { stars: 2, hfdPixels: 2.8, arcsecPerPixel: 1.94, elongation: 1.04, shapedStars: 1, sky: 500, noise: 8.9 }
 const dark = { stars: null, hfdPixels: null, arcsecPerPixel: null, elongation: null, shapedStars: 0, sky: 500, noise: 0 }
-const solvedIni = 'PLTSOLVD=T\nCRVAL1= 2.3459289749219220E+001\nCRVAL2= 3.0648188779510235E+001\nCRPIX1= 3124.5\nCRPIX2= 2088.5\nCD1_1= 1.786e-4\nCD1_2= 5.052e-4\nCD2_1= -5.051e-4\nCD2_2= 1.784e-4\n'
+const centre = { raDegrees: 23.45928974921922, decDegrees: 30.648188779510235 }
+const solution: PlateSolution = {
+  centre,
+  referencePixel: [3124.5, 2088.5],
+  matrix: [
+    [1.786e-4, 5.052e-4],
+    [-5.051e-4, 1.784e-4],
+  ],
+}
 const pointing = { RA: 23.45079, DEC: 30.64996 }
 
-function solving(answer: () => Promise<string> = () => Promise.resolve(solvedIni)) {
-  const asked: string[] = []
-  const solve: Solve = (program, catalog, path, near, radiusDegrees, fieldDegrees) => {
-    asked.push(`${program} ${catalog} ${path} ${near.raDegrees} ${near.decDegrees} ${radiusDegrees} ${fieldDegrees?.toFixed(3)}`)
-
-    return answer()
-  }
+function solving(answer: ReturnType<Solve> = Effect.succeed(solution)) {
+  const asked: FrameToSolve[] = []
+  const solve: Solve = frame => Effect.suspend(() => (asked.push(frame), answer))
 
   return { asked, solve }
 }
@@ -62,30 +66,25 @@ describe('frame statistics', () => {
   it("adds a light frame's plate solution, found near the pointing in its header, to what bfits measured", async () => {
     const path = await kept('light.fits', { IMAGETYP: 'Light Frame', ...pointing, YPIXSZ: 3.76, FOCALLEN: 400 })
     const { asked, solve } = solving()
-    const centre = { raDegrees: 23.45928974921922, decDegrees: 30.648188779510235 }
 
-    expect(await Effect.runPromise(makeFrameStats({ stars, analyze: () => Effect.succeed(light), solve, unsolved: ignored })(path))).toEqual({
+    expect(await Effect.runPromise(makeFrameStats({ analyze: () => Effect.succeed(light), solve, unsolved: ignored })(path))).toEqual({
       ...light,
       centre,
-      solution: { centre, referencePixel: [3124.5, 2088.5], matrix: [[1.786e-4, 5.052e-4], [-5.051e-4, 1.784e-4]] },
+      solution,
     })
-    expect(asked).toEqual([`astap_cli /catalog ${path} 23.45079 30.64996 2 0.022`])
+    expect(asked).toEqual([{ path, near: { raDegrees: 23.45079, decDegrees: 30.64996 }, fieldDegrees: expect.closeTo(0.022, 3) }])
   })
 
-  it('does not solve a dark, a frame with no pointing, or any frame without a star database', async () => {
+  it('does not solve a dark, a frame with no pointing, or any frame without a way to solve', async () => {
     const { asked, solve } = solving()
     const unpointed = await kept('unpointed.fits', { IMAGETYP: 'Light Frame' })
     const covered = await kept('dark.fits', { IMAGETYP: 'Dark Frame', ...pointing })
     const pointed = await kept('pointed.fits', { IMAGETYP: 'Light Frame', ...pointing })
-    const { catalog: _, ...withoutCatalog } = stars
 
-    expect(await Effect.runPromise(makeFrameStats({ stars, analyze: () => Effect.succeed(light), solve, unsolved: ignored })(unpointed))).toEqual({ ...light, centre: null, solution: null })
-    expect(await Effect.runPromise(makeFrameStats({ stars, analyze: () => Effect.succeed(dark), solve, unsolved: ignored })(covered))).toEqual({ ...dark, centre: null, solution: null })
+    expect(await Effect.runPromise(makeFrameStats({ analyze: () => Effect.succeed(light), solve, unsolved: ignored })(unpointed))).toEqual({ ...light, centre: null, solution: null })
+    expect(await Effect.runPromise(makeFrameStats({ analyze: () => Effect.succeed(dark), solve, unsolved: ignored })(covered))).toEqual({ ...dark, centre: null, solution: null })
 
-    for (const without of [undefined, withoutCatalog]) {
-      expect(await Effect.runPromise(makeFrameStats({ stars: without, analyze: () => Effect.succeed(light), solve, unsolved: ignored })(pointed))).toEqual({ ...light, centre: null, solution: null })
-    }
-
+    expect(await Effect.runPromise(makeFrameStats({ analyze: () => Effect.succeed(light), solve: undefined, unsolved: ignored })(pointed))).toEqual({ ...light, centre: null, solution: null })
     expect(asked).toEqual([])
   })
 
@@ -96,17 +95,20 @@ describe('frame statistics', () => {
 
     await writeFile(path, whole.subarray(0, 2880))
 
-    expect((await Effect.runPromise(makeFrameStats({ stars, analyze: () => Effect.succeed(light), solve, unsolved: ignored })(path))).centre).not.toBeNull()
+    expect((await Effect.runPromise(makeFrameStats({ analyze: () => Effect.succeed(light), solve, unsolved: ignored })(path))).centre).not.toBeNull()
     expect(asked).toHaveLength(1)
   })
 
-  it('reports an ASTAP run that fails, and keeps what bfits measured', async () => {
+  it.each([
+    ['a solve that fails', new SolveFailed({ path: 'a.fits', reason: 'no catalogue' })],
+    ['a frame with no position found', new PositionNotFound({ path: 'a.fits', reason: 'tooFewStars' })],
+  ])('reports %s, and keeps what bfits measured', async (_, failure) => {
     const path = await kept('failing.fits', { IMAGETYP: 'Light Frame', ...pointing })
-    const { solve } = solving(() => Promise.reject(new Error('no catalog')))
-    const unsolved: string[] = []
+    const { solve } = solving(Effect.fail(failure))
+    const unsolved: unknown[] = []
 
-    expect(await Effect.runPromise(makeFrameStats({ stars, analyze: () => Effect.succeed(light), solve, unsolved: error => void unsolved.push(error.message) })(path))).toEqual({ ...light, centre: null, solution: null })
-    expect(unsolved).toEqual([`ASTAP could not solve ${path}: no catalog`])
+    expect(await Effect.runPromise(makeFrameStats({ analyze: () => Effect.succeed(light), solve, unsolved: failed => void unsolved.push(failed) })(path))).toEqual({ ...light, centre: null, solution: null })
+    expect(unsolved).toEqual([failure])
   })
 
   it('fails with the reason when bfits cannot measure the frame or its header has no end, and does not solve it', async () => {
@@ -117,16 +119,9 @@ describe('frame statistics', () => {
 
     await writeFile(endless, Buffer.from('SIMPLE  =                    T'.padEnd(2880, ' ')))
 
-    expect(await Effect.runPromise(Effect.flip(makeFrameStats({ stars, analyze: () => Effect.fail(failure), solve, unsolved: ignored })(path)))).toBe(failure)
-    expect(await Effect.runPromise(Effect.flip(makeFrameStats({ stars, analyze: () => Effect.succeed(light), solve, unsolved: ignored })(endless)))).toMatchObject({ _tag: 'HeaderUnreadable', path: endless, reason: 'FITS header has no END card' })
+    expect(await Effect.runPromise(Effect.flip(makeFrameStats({ analyze: () => Effect.fail(failure), solve, unsolved: ignored })(path)))).toBe(failure)
+    expect(await Effect.runPromise(Effect.flip(makeFrameStats({ analyze: () => Effect.succeed(light), solve, unsolved: ignored })(endless)))).toMatchObject({ _tag: 'HeaderUnreadable', path: endless, reason: 'FITS header has no END card' })
     expect(asked).toEqual([])
-  })
-
-  it("reads ASTAP's solution, and nothing from a frame it could not solve or that lacks the pixel scale", () => {
-    expect(readSolution('PLTSOLVD=T\r\nCRPIX1= 3.1245000000000000E+003\r\nCRPIX2= 2.0885000000000000E+003\r\nCRVAL1= 2.3459289749219220E+001\r\nCRVAL2= 3.0648188779510235E+001\r\nCROTA2=-7.0551224671978517E+001\r\nCD1_1= 1.7864279971656184E-004\r\nCD1_2= 5.0522612662452055E-004\r\nCD2_1=-5.0512286386245552E-004\r\nCD2_2= 1.7836531801028712E-004\r\n')).toEqual({ centre: { raDegrees: 23.45928974921922, decDegrees: 30.648188779510235 }, referencePixel: [3124.5, 2088.5], matrix: [[1.7864279971656184e-4, 5.0522612662452055e-4], [-5.0512286386245552e-4, 1.7836531801028712e-4]] })
-    expect(readSolution('PLTSOLVD=T\nCRVAL1= 23.4\nCRVAL2= 30.6\n')).toBeNull()
-    expect(readSolution('PLTSOLVD=F\nERROR=No star database found.\n')).toBeNull()
-    expect(readSolution('')).toBeNull()
   })
 
   it('saves the statistics next to the frame', async () => {

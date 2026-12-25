@@ -183,9 +183,13 @@ export const ShortlistSettings = Schema.Struct({
 })
 
 export const StarSettings = Schema.Struct({
-  program: Schema.String.annotate({ description: 'The ASTAP command-line program (astap_cli) on this machine, which plate solves the kept light frames and lists the stars of the horizon sweep frames' }),
-  catalog: Schema.optionalKey(Schema.String.annotate({ description: "The folder of ASTAP's star database on this machine. With it, each kept light frame is plate solved to find where it points" })),
-  solveRadiusDegrees: described('How far from the pointing in the frame header ASTAP searches when it solves a kept frame, in degrees', Schema.Number, 2),
+  program: Schema.optionalKey(Schema.String.annotate({ description: 'The ASTAP command-line program (astap_cli) on this machine, which only the sweep-cells command uses, to list the stars of the horizon sweep frames. Vela itself does not need it' })),
+  catalog: Schema.optionalKey(Schema.String.annotate({ description: "The folder with the star catalogue files (d05_*.1476) on this machine. With it, bfits plate solves each kept light frame to find where it points; without it, no kept frame is solved" })),
+  solveRadiusDegrees: described(
+    'How far from the pointing in the frame header the centre of a kept frame may be, in degrees. bfits searches no further, so a frame that points elsewhere is not solved',
+    Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(180)),
+    2,
+  ),
   analyseSnr: described(
     'The signal to noise a star needs to be listed in a horizon sweep frame',
     Schema.Number,
@@ -330,7 +334,7 @@ export const VelaSettings = Schema.Struct({
   ),
   align: described('Settings for polar alignment', AlignSettings, {}),
   bfits: described('The bfits program, and how it measures each kept frame (its sky level and noise, and the stars of a light frame) and draws its preview', BfitsSettings, {}),
-  stars: Schema.optionalKey(StarSettings.annotate({ description: 'Plate solving the kept light frames, and listing the stars of the horizon sweep frames, with ASTAP. Without it, no kept frame is solved' })),
+  stars: Schema.optionalKey(StarSettings.annotate({ description: 'Plate solving the kept light frames with the program in bfits.program, and listing the stars of the horizon sweep frames. Without it, no kept frame is solved' })),
   autofocus: described('Settings for autofocus', AutofocusSettings, {}),
   launch: described('What the launch steps start on a tap: alignment, and autofocus after the filter answer', LaunchSettings, {}),
   controls: described('The controls page', ControlsSettings, {}),

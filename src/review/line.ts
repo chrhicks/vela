@@ -1,7 +1,7 @@
 import type { SkyPosition } from '../../state/entries.ts'
 import type { ReviewLine } from '../../state/review-answer.ts'
 import { altitudeAt, type Horizon } from '../horizon/horizon.ts'
-import type { PlateSolution } from '../frames/stats.ts'
+import type { PlateSolution } from '../frames/solve.ts'
 import type { Site } from '../pointing/target.ts'
 import { horizontalOfJ2000 } from '../sky/horizontal.ts'
 import { toSky } from '../stack/tan.ts'

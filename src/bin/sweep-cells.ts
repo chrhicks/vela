@@ -20,15 +20,15 @@ const failed = (reason: string) =>
 await runHandledPromise(
   night === undefined || !nightPattern.test(night)
     ? failed('usage: sweep-cells.ts <config.json> <night YYYY-MM-DD> [--sweep ID-PREFIX] [--out FOLDER]')
-    : settings.stars === undefined
-      ? failed('the config has no stars setting, so there is no ASTAP program to run')
+    : settings.stars?.program === undefined
+      ? failed('the config names no program under stars, so there is no ASTAP to list the stars of the sweep frames')
       : labelNight({
             recordsFolder: join(settings.sweep.recordDir, night),
             framesFolder: join(settings.frames.keepDir, night),
             outFolder: values.out ?? join(settings.sweep.recordDir, night),
             sweepPrefix: values.sweep,
             settings: settings.sweep,
-            measure: measureWithAstap(settings.stars, settings.sweep.cells),
+            measure: measureWithAstap(settings.stars.program, settings.stars, settings.sweep.cells),
             now: Date.now,
           }).pipe(
             Effect.flatMap(({ frames, edges, failures, seconds }) =>
