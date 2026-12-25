@@ -44,7 +44,7 @@ async function install(script: string) {
   await chmod(join(folder, 'bfits'), 0o755)
 }
 
-const installFake = () => install(`exec '${process.execPath}' '${fake}' '${join(folder, 'log')}' "$@"`)
+const installFake = (endsAt = '') => install(`FAKE_BFITS_ENDS_AT='${endsAt}' exec '${process.execPath}' '${fake}' '${join(folder, 'log')}' "$@"`)
 
 function stacks(requestTimeoutSeconds = 2) {
   const all = makeStacks({ keepDir: join(folder, 'kept'), preview, program: program(), settings: { ...settings(), requestTimeoutSeconds }, report: line => void reports.push(line), recounted: count => void recounts.push(count) })
@@ -242,8 +242,30 @@ describe('the stacks of a night', () => {
     expect(await starts()).toHaveLength(2)
   })
 
+  it('tells of no count from sending the frames again until all of them are in', async () => {
+    const kept = stacks()
+
+    await kept.take('light_001.fits')
+    await kept.take('light_002.fits')
+
+    const [pid = 0] = await starts()
+
+    process.kill(pid, 'SIGKILL')
+    await vi.waitFor(() => expect(isRunning(pid)).toBe(false))
+    await installFake('light_002.fits')
+
+    expect(await Effect.runPromise(Effect.flip(kept.picture(night, sequence)))).toMatchObject({ _tag: 'StackUnavailable', cause: { _tag: 'BfitsEnded', command: 'add' } })
+    expect(await kept.take('light_003.fits')).toBeUndefined()
+    expect(await heard()).toEqual(['add light_001.fits', 'add light_002.fits', 'add light_001.fits', 'add light_002.fits', 'add light_001.fits', 'add light_002.fits'])
+    expect(recounts).toEqual([])
+
+    await installFake()
+    expect(await kept.whole()).toEqual(['picture of 3 at bin 2', 3])
+    expect(recounts).toEqual([{ night, sequence, frames: 3, leftOut: 0 }])
+  })
+
   it('leaves out a frame that ends bfits, that it answers wrongly or not at all, and goes on without it', async () => {
-    const kept = stacks(0.5)
+    const kept = stacks(1)
 
     await kept.take('light_001.fits')
     expect(await kept.take('deadly_001.fits')).toMatchObject({ frames: 1, leftOut: 1 })
@@ -255,7 +277,7 @@ describe('the stacks of a night', () => {
     expect(reports.map(line => line.split('M-33_light: ')[1])).toEqual([
       'bfits ended during add: exit code 3',
       expect.stringMatching(/^the answer of bfits to add could not be read, and it was stopped: /),
-      'bfits did not answer add in 0.5 s and was stopped',
+      'bfits did not answer add in 1 s and was stopped',
     ])
     expect(await readdir(temporary)).toHaveLength(1)
   })
@@ -302,7 +324,7 @@ describe('the bfits client', () => {
     const failing = (path: string) =>
       Effect.runPromise(
         Effect.gen(function* () {
-          const livestack = yield* openLivestack({ program: program(), settings: { ...settings(), requestTimeoutSeconds: 0.5 }, preview })
+          const livestack = yield* openLivestack({ program: program(), settings: { ...settings(), requestTimeoutSeconds: 1 }, preview })
           const failure = yield* Effect.flip(livestack.add(path))
           const after = yield* Effect.flip(livestack.status)
 

@@ -13,6 +13,7 @@ const Asked = Schema.Union([
 
 const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Asked), { onExcessProperty: 'error' })
 const [logFile = '', ...options] = process.argv.slice(2)
+const endsAt = process.env['FAKE_BFITS_ENDS_AT']
 const log = (line: string) => appendFileSync(logFile, `${line}\n`)
 const answer = (body: Readonly<Record<string, unknown>>) => process.stdout.write(`${JSON.stringify(body)}\n`)
 
@@ -47,7 +48,7 @@ async function carryOut(line: string) {
   await sleep(5)
 
   if (asked.cmd === 'add') {
-    if (basename(asked.path).startsWith('deadly')) process.exit(3)
+    if (basename(asked.path).startsWith('deadly') || basename(asked.path) === endsAt) process.exit(3)
     if (basename(asked.path).startsWith('silent')) return
 
     if (basename(asked.path).startsWith('garbled')) process.stdout.write('{"ok":true,"cmd":"add","status":"wonderful"}\n')

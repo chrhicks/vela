@@ -53,7 +53,11 @@ export const makeLiveStack = (options: LiveStackOptions): Effect.Effect<LiveStac
 
       const opened = yield* openLivestack(options)
 
-      yield* Effect.forEach(settled, path => Effect.tap(opened.add(path), ({ frames, leftOut }) => Effect.sync(() => (counted = { frames, leftOut }))), { discard: true }).pipe(Effect.tapError(() => opened.close))
+      const replayed = yield* Effect.forEach(settled, path => opened.add(path)).pipe(Effect.tapError(() => opened.close))
+      const last = replayed.at(-1)
+
+      if (last !== undefined) counted = { frames: last.frames, leftOut: last.leftOut }
+
       session = opened
 
       return opened
