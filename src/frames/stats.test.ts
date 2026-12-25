@@ -133,7 +133,7 @@ describe('frame statistics', () => {
     const path = join(directory, 'a_001.fits')
     const stats = { centre: null, solution: null, stars: 1, hfdPixels: 2, arcsecPerPixel: null, elongation: 1.04, shapedStars: 1, sky: 3, noise: 4 }
 
-    await saveStats(path, stats)
+    await Effect.runPromise(saveStats(path, stats))
 
     expect(JSON.parse(await readFile(statsName(path), 'utf8'))).toEqual(stats)
   })

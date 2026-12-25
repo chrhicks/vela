@@ -147,9 +147,19 @@ export function makeFrameStats({ stars, analyze, solve, unsolved }: FrameStatsOp
   })
 }
 
-export async function saveStats(path: string, stats: FrameStats) {
-  const target = statsName(path)
-
-  await writeFile(`${target}.part`, JSON.stringify(stats))
-  await rename(`${target}.part`, target)
+export class StatsUnsaved extends Schema.TaggedError<StatsUnsaved>()('StatsUnsaved', { path: Schema.String, reason: Schema.String }) {
+  override get message() {
+    return `the statistics of ${this.path} could not be saved: ${this.reason}`
+  }
 }
+
+export const saveStats = (path: string, stats: FrameStats) =>
+  Effect.tryPromise({
+    try: async () => {
+      const target = statsName(path)
+
+      await writeFile(`${target}.part`, JSON.stringify(stats))
+      await rename(`${target}.part`, target)
+    },
+    catch: cause => new StatsUnsaved({ path, reason: reasonOf(cause) }),
+  })

@@ -15,12 +15,13 @@ import { announcesFrame } from '../frames/announce.ts'
 import { makeAnalyze, makeDrawPreview } from '../frames/bfits.ts'
 import { frameEntry } from '../frames/entry.ts'
 import { makeKeeper } from '../frames/keeper.ts'
+import { makeMeasureAndStack, type FrameToMeasure } from '../frames/kept.ts'
 import { makeNamer } from '../frames/names.ts'
 import { frameDetail, listNight, makeDeveloped, makePreviews } from '../frames/library.ts'
 import { makePreviewRgb } from '../frames/preview.ts'
 import { nightOf } from '../frames/night.ts'
 import { makeSsh } from '../frames/ssh.ts'
-import { makeFrameStats, saveStats, solveFrame } from '../frames/stats.ts'
+import { makeFrameStats, solveFrame } from '../frames/stats.ts'
 import { makeStacks, type StackCount } from '../stack/stacks.ts'
 import { makePointing } from '../pointing/pointing.ts'
 import { knownSiteOf, meridianLimitDegreesOf, siteOf } from '../pointing/target.ts'
@@ -261,11 +262,20 @@ const page = makePage({
 })
 
 const measureStats = makeFrameStats({ stars: settings.stars, analyze: makeAnalyze(settings.bfits), solve: solveFrame, unsolved: error => console.error(`vela: ${error.message}`) })
-const unmeasured = (error: { readonly message: string }) => Effect.sync(() => console.error(`vela: ${error.message}`))
 const publishStack = (count: StackCount | undefined) => {
   if (count !== undefined) publishEntry(stream.vela('stack'), 'vela.stack', `${count.sequence}:${count.frames}:${count.leftOut}`, { ...count })
 }
 const stacks = makeStacks({ keepDir: frames.keepDir, preview: frames.preview, program: settings.bfits.program, settings: settings.liveStack, report: line => console.error(`vela: ${line}`), recounted: publishStack })
+const measureAndStack = makeMeasureAndStack({
+  keepDir: frames.keepDir,
+  measure: measureStats,
+  measured: ({ night, file, sequence }, stats) => {
+    page.framesChanged()
+    publishEntry(stream.vela('frame'), 'vela.frame.stats', file, { night, file, ...(sequence === undefined ? {} : { sequence }), ...stats })
+  },
+  stack: frame => Effect.map(stacks.add(frame), publishStack),
+  report: line => console.error(`vela: ${line}`),
+})
 const review = makeReview({
   settings: settings.review,
   reviewer: makeReviewer(settings.review, anthropicMessages()),
@@ -289,21 +299,8 @@ for (const signal of stopSignals) process.once(signal, () => void runHandledProm
 
 let statsQueue: Promise<void> = Promise.resolve()
 
-function measureKept(frame: { readonly night: string; readonly file: string; readonly sequence?: string }) {
-  const path = join(frames.keepDir, frame.night, frame.file)
-
-  statsQueue = statsQueue
-    .then(async () => {
-      const stats = await runHandledPromise(measureStats(path).pipe(Effect.catchTags({ BfitsFailed: unmeasured, AnalysisUnreadable: unmeasured, HeaderUnreadable: unmeasured })))
-
-      if (stats === undefined) return
-
-      await saveStats(path, stats)
-      page.framesChanged()
-      publishEntry(stream.vela('frame'), 'vela.frame.stats', frame.file, { night: frame.night, file: frame.file, ...(frame.sequence === undefined ? {} : { sequence: frame.sequence }), ...stats })
-      publishStack(await runHandledPromise(stacks.add(frame)))
-    })
-    .catch((error: unknown) => console.error(`vela: could not measure ${frame.file}: ${String(error)}`))
+function measureKept(frame: FrameToMeasure) {
+  statsQueue = statsQueue.then(() => runHandledPromise(measureAndStack(frame))).catch((error: unknown) => console.error(`vela: could not measure or stack ${frame.file}: ${String(error)}`))
 }
 
 const keeper = makeKeeper({
